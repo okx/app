@@ -35,18 +35,14 @@ Read the [protocol overview](./specs/APP-1-overview.md) for the full picture, or
 
 ## Why APP?
 
-Existing standards (x402 V2, MPP) solve a narrow slice of the problem:
+APP exists to make M2M and A2A payment a first-class concept on the web, with one wire format covering:
 
-| Need | x402 V2 | MPP | APP/1 |
-|---|---|---|---|
-| Multiple payment intents (exact / metered / channel / escrow / subscription) | one (exact) | one (charge) | **5 tagged-union intents** |
-| Card-network payments | – | – | **first-class** |
-| Refunds as a protocol primitive | – | – | **4 refund intents** |
-| Continued access after payment (AccessProof) | – | session | **3 proof modes** |
-| Stateless Seller (Buyer carries the Offer) | requires cache | requires cache | **stateless** |
-| Unified ID across settle / charge / refund / cancel | tx hash | – | **one `offerId`** |
-
-See the full comparison in [`docs/design-notes/x402-mpp-comparison.md`](./docs/design-notes/x402-mpp-comparison.md).
+- **Five payment intents, all first-class** — `exact`, `metered`, `channel`, `escrow`, and `subscription` are tagged unions with their own field sets. Pick the shape that matches the business; don't shoehorn everything into "pay $X."
+- **Card-network rails alongside on-chain rails** — the same `PaymentOffer` can be settled in USDC on an EVM chain or as a Mastercard MIT charge. The Seller doesn't need to know which.
+- **Refunds as a protocol primitive** — four refund intents (`full` / `partial` / `prorated` / `compensation`), executed through the same Facilitator that took payment, keyed by the same `offerId`.
+- **Continued access after payment** — `AccessProof` lets a paid Buyer keep using the resource without re-paying. Three proof modes (`siwx` / `channel-id` / `subscription-id`) cover one-shot, channel, and subscription scenarios respectively.
+- **Stateless Sellers** — the Buyer echoes the original Offer back with the signed Mandate, so the Seller never has to cache pending offers.
+- **One `offerId` across the lifecycle** — settle, charge cycles, refunds, cancellations, and access proofs all key on the same identifier. No more hunting through transaction hashes to reconcile.
 
 ## The 5 Payment Intents
 
