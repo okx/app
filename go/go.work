@@ -1,0 +1,15 @@
+go 1.22
+
+// Each module gets its own go.mod so consumers can depend on just types/
+// without pulling middleware dependencies. The workspace is for local
+// development only and is not required for downstream consumers.
+
+use (
+	./types
+	./core
+	./buyer
+	./seller
+	./facilitatorclient
+	./ginmw
+	./echomw
+)

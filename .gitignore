@@ -1,0 +1,49 @@
+# Node / TypeScript
+node_modules/
+dist/
+build/
+.tsbuildinfo
+*.tsbuildinfo
+.pnpm-store/
+.npm/
+
+# Go
+/go/bin/
+/go/pkg/
+*.test
+*.out
+coverage.txt
+
+# Rust
+target/
+Cargo.lock.bak
+*.rs.bk
+
+# Foundry / Solidity
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/lib/
+
+# Facilitator runtime
+facilitator/bin/
+facilitator/data/
+facilitator/*.db
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+coverage/
+.nyc_output/
+*.log

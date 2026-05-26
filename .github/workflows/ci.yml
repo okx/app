@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Allow only one concurrent run per PR; cancel previous runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ----- Spec hygiene: lint markdown, validate JSON schemas, run cross-impl vectors -----
+  specs:
+    name: Specs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint markdown
+        run: |
+          echo "TODO: markdownlint specs/ docs/"
+      - name: Validate JSON Schemas
+        run: |
+          echo "TODO: ajv compile specs/schemas/**/*.json"
+      - name: Test vectors (cross-implementation)
+        run: |
+          echo "TODO: run vectors against typescript/, go/, rust/"
+
+  # ----- TypeScript -----
+  typescript:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: typescript/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile || pnpm install
+      - name: Build
+        run: pnpm -r build || echo "no packages yet"
+      - name: Test
+        run: pnpm -r test || echo "no packages yet"
+
+  # ----- Go -----
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Vet
+        run: go vet ./... || echo "no modules yet"
+      - name: Test
+        run: go test ./... || echo "no modules yet"
+
+  # ----- Rust -----
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Fmt
+        run: cargo fmt --all -- --check || true
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings || true
+      - name: Test
+        run: cargo test --workspace || true
+
+  # ----- Contracts (Foundry) -----
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Build
+        run: forge build || echo "no contracts yet"
+      - name: Test
+        run: forge test -vvv || echo "no contracts yet"

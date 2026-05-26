@@ -1,0 +1,22 @@
+{
+  "name": "app-protocol-typescript",
+  "private": true,
+  "version": "0.0.0",
+  "description": "TypeScript reference implementation of App Payment Protocol (APP/1)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "appProtocolSpec": "APP/1",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter './packages/*' build",
+    "test": "pnpm -r --filter './packages/*' test",
+    "lint": "pnpm -r --filter './packages/*' lint",
+    "clean": "pnpm -r --filter './packages/*' clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}
