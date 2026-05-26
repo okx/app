@@ -18,11 +18,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Migrated design docs:
   - `specs/APP-1-overview.md` — protocol overview
   - `specs/APP-1-intent-model.md` — normative spec (draft)
-  - `docs/design-notes/constraint-model.md` — archived (constraint-based design exploration)
-  - `docs/design-notes/hybrid-model.md` — archived (hybrid design exploration)
-  - `docs/design-notes/x402-mpp-comparison.md` — comparison with x402 / MPP
-  - `docs/design-notes/crypto-card-bridge-research.md` — research notes
-  - `docs/design-notes/mastercard-payment-research.md` — research notes
 
 ### Not yet implemented
 - JSON Schemas under `specs/schemas/`

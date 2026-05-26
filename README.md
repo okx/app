@@ -69,7 +69,6 @@ APP exists to make M2M and A2A payment a first-class concept on the web, with on
 │   ├── getting-started/        Quickstarts for Seller / Buyer / Facilitator
 │   ├── concepts/               Deep dives (intents, credentials, AccessProof, security)
 │   ├── integrations/           Framework guides (Express / Gin / Axum / MCP)
-│   ├── design-notes/           Archived design explorations + research
 │   └── governance/             Versioning policy, RFC process
 │
 ├── typescript/             TypeScript packages (pnpm workspace)
@@ -94,8 +93,7 @@ The protocol is currently in **draft**; SDK packages are scaffolded but not yet 
 
 1. **Read the [Overview](./specs/APP-1-overview.md)** — 15-minute introduction.
 2. **Read the [Intent Model spec](./specs/APP-1-intent-model.md)** — the normative reference.
-3. **Browse [design-notes](./docs/design-notes/)** — context on rejected alternatives.
-4. **Open an issue or RFC** — see [CONTRIBUTING.md](./CONTRIBUTING.md).
+3. **Open an issue or RFC** — see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## Versioning
 

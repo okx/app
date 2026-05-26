@@ -27,4 +27,3 @@ If you discover the SDK and the spec disagree, that's a bug — please file an i
 ## Related, but non-normative
 
 - **[../docs/concepts/](../docs/concepts/)** — explanatory deep-dives that reference this spec
-- **[../docs/design-notes/](../docs/design-notes/)** — historical design explorations (constraint model, hybrid model) that informed APP/1 but are not authoritative
