@@ -1,47 +1,43 @@
-# Reference Contracts (planned)
+# Contract Integration Guides
 
-On-chain settlement contracts that the reference Facilitator drives. Sellers and Buyers do not interact with these directly — the Facilitator does, on their behalf.
+This directory contains integration guides for the current contract-based payment
+flows. Each guide describes the intended entry points, signature model, deployed
+addresses, and integration constraints for one contract family.
 
-## Planned contracts
+## Documents
 
-```
-contracts/src/
-├── PaymentChannel.sol         Channel intent: open / voucher-redemption / close
-├── Escrow.sol                 Escrow intent: lock / release / refund / Evaluator role
-├── Subscription.sol           Subscription intent: authorize / charge / cancel
-├── refund/
-│   └── RefundDispatcher.sol   Routes refunds to the right credential path (3009 / Permit2 / etc.)
-└── interfaces/
-    ├── IPaymentChannel.sol
-    ├── IEscrow.sol
-    └── ISubscription.sol
-```
+| Guide | Flow | Use when |
+| --- | --- | --- |
+| [Mpp Session](./Mpp%20Session.md) | EVM payment channel for MPP `session` intent | A payer funds a channel and the payee settles cumulative off-chain vouchers during or after the session |
+| [Optimistic Escrow](./Optimistic%20Escrow.md) | On-chain optimistic escrow order lifecycle | A client locks funds, a provider delivers work, and release/refund/dispute paths are enforced by the escrow state machine |
+| [x402 Permit2](./x402%20Permit2.md) | x402 ERC-20 settlement through Uniswap Permit2 | A payer signs a Permit2 authorization and a facilitator or relayer submits non-custodial settlement |
 
-`exact` and `metered` intents do **not** require any APP-specific contract — they settle via standard `EIP-3009 transferWithAuthorization` or `Permit2 permitTransferFrom` calls on the token contract directly.
+## Quick Selection
 
-## Why custom contracts for some intents?
+Use `Mpp Session` for streaming or session-based payments where the receiver
+should redeem cumulative vouchers against prepaid escrow.
 
-| Intent | Needs custom contract? | Why |
-|---|---|---|
-| exact | no | Single transfer; token contract suffices |
-| metered | no | Single transfer (after Seller reports actual usage); token contract suffices |
-| channel | **yes** | Need on-chain voucher accumulator + dispute window |
-| escrow | **yes** | Need state machine + Evaluator role |
-| subscription | **yes** | Need authorization registry + per-cycle accounting |
+Use `Optimistic Escrow` for order-based workflows that need submission windows,
+review windows, dispute handling, arbitration, timeout refunds, and optional
+incremental voucher settlement.
 
-## Build (once code exists)
+Use `x402 Permit2` for x402 `exact` or `upto` token payments where funds should
+move directly from payer to recipient through Permit2 without the facilitator
+taking custody.
 
-```bash
-cd contracts
-forge build
-forge test
-forge fmt --check
-```
+## Integration Notes
 
-## Deployments
+- Verify the target chain contract address in the relevant guide before signing
+  or submitting transactions.
+- EIP-712 signatures are bound to `chainId` and `verifyingContract`; do not reuse
+  signatures across deployments.
+- For ERC-3009 flows, confirm the token supports the expected authorization
+  method and nonce semantics.
+- For Permit2 flows, the payer's Permit2 signature must authorize the selected
+  proxy contract as spender.
 
-Reference deployments will land in `script/Deploy.s.sol` with addresses recorded in `deployments/<chain-id>.json`. Until then this section is empty.
+## Security
 
-## Audit
-
-No code yet means no audit yet. Pre-audit reviews from security researchers are welcome via [SECURITY.md](../SECURITY.md).
+Treat the guides as integration references. Before production use, verify the
+deployed bytecode, contract address, domain separator, and token-specific
+behavior for the target chain.
