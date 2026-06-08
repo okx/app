@@ -12,7 +12,6 @@ End-to-end runnable examples, one per intent + transport combination. None are i
 | `channel-typescript-streaming/` | channel | TS | High-frequency micropayments over a channel for a streaming API |
 | `escrow-typescript-task/` | escrow | TS | Two Agents: A delegates a task to B with funds escrowed; Evaluator releases |
 | `subscription-typescript-saas/` | subscription | TS | $10/mo for 12 months, charged automatically by Seller via Facilitator |
-| `card-payment-typescript/` | exact | TS | The same exact-payment flow, but using a card-token credential instead of on-chain |
 | `mcp-tool-with-payment/` | any | language-agnostic | An MCP tool whose call requires payment; Agent client handles the 402 |
 
 ## Anatomy of an example

@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Protocol (APP/1 draft)
 - Initial draft of the 5-intent model (exact / metered / channel / escrow / subscription)
-- Initial draft of 6-credential model (eip3009 / permit2 / permit2-batch / channel-voucher / siwx / card-token)
-- Refund protocol (4 refund intents × 3 refund credentials)
+- Initial draft of 5-credential model (eip3009 / permit2 / permit2-batch / channel-voucher / siwx)
+- Refund protocol (4 refund intents × 2 refund credentials)
 - AccessProof (3 proof modes: subscription-id / channel-id / siwx)
 - Facilitator unified API keyed by `offerId`
 

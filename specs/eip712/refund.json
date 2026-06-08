@@ -1,0 +1,60 @@
+{
+  "$comment": "PaymentRefund signing payloads. Seller-initiated; the signature lives in the refund credential. Two variants, mirroring the payment credentials: eip3009-refund (token domain) and permit2-refund (Permit2 domain). `to` / recipient is fixed to the original Buyer.",
+  "eip3009-refund": {
+    "$comment": "ERC-3009 TransferWithAuthorization, Seller -> Buyer, signed under the TOKEN domain.",
+    "types": {
+      "EIP712Domain": [
+        { "name": "name", "type": "string" },
+        { "name": "version", "type": "string" },
+        { "name": "chainId", "type": "uint256" },
+        { "name": "verifyingContract", "type": "address" }
+      ],
+      "TransferWithAuthorization": [
+        { "name": "from", "type": "address" },
+        { "name": "to", "type": "address" },
+        { "name": "value", "type": "uint256" },
+        { "name": "validAfter", "type": "uint256" },
+        { "name": "validBefore", "type": "uint256" },
+        { "name": "nonce", "type": "bytes32" }
+      ]
+    },
+    "primaryType": "TransferWithAuthorization",
+    "domain": { "name": "USD Coin", "version": "2", "chainId": 137, "verifyingContract": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174" },
+    "message": {
+      "from": "0x2222222222222222222222222222222222222222",
+      "to": "0x1111111111111111111111111111111111111111",
+      "value": "500000",
+      "validAfter": 0,
+      "validBefore": 1781000000,
+      "nonce": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddf2"
+    }
+  },
+  "permit2-refund": {
+    "$comment": "Permit2 PermitTransferFrom (no witness), Seller -> Buyer, signed under the Permit2 domain. Common for subscription refunds.",
+    "types": {
+      "EIP712Domain": [
+        { "name": "name", "type": "string" },
+        { "name": "chainId", "type": "uint256" },
+        { "name": "verifyingContract", "type": "address" }
+      ],
+      "PermitTransferFrom": [
+        { "name": "permitted", "type": "TokenPermissions" },
+        { "name": "spender", "type": "address" },
+        { "name": "nonce", "type": "uint256" },
+        { "name": "deadline", "type": "uint256" }
+      ],
+      "TokenPermissions": [
+        { "name": "token", "type": "address" },
+        { "name": "amount", "type": "uint256" }
+      ]
+    },
+    "primaryType": "PermitTransferFrom",
+    "domain": { "name": "Permit2", "chainId": 137, "verifyingContract": "0x000000000022D473030F116dDEE9F6B43aC78BA3" },
+    "message": {
+      "permitted": { "token": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174", "amount": "128000000" },
+      "spender": "0x3333333333333333333333333333333333333333",
+      "nonce": "2",
+      "deadline": 1781000000
+    }
+  }
+}

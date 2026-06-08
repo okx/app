@@ -1,0 +1,52 @@
+{
+  "$comment": "ChannelIntent signed payloads. Two distinct signatures: (1) channel open — MandateBinding with amount = deposit, under the APP domain; (2) per-request voucher — ChannelVoucher under the channel-contract domain (SigningHint.channelDomain). The voucher struct is derived from ChannelVoucherCred (§3.4).",
+  "open": {
+    "types": {
+      "EIP712Domain": [
+        { "name": "name", "type": "string" },
+        { "name": "version", "type": "string" },
+        { "name": "chainId", "type": "uint256" },
+        { "name": "verifyingContract", "type": "address" }
+      ],
+      "MandateBinding": [
+        { "name": "offerHash", "type": "bytes32" },
+        { "name": "payer", "type": "address" },
+        { "name": "payee", "type": "address" },
+        { "name": "amount", "type": "uint256" },
+        { "name": "validBefore", "type": "uint256" }
+      ]
+    },
+    "primaryType": "MandateBinding",
+    "domain": { "name": "APP", "version": "1", "chainId": 137, "verifyingContract": "0x3333333333333333333333333333333333333333" },
+    "message": {
+      "offerHash": "0x9b2c3d4e5f60718293a4b5c6d7e8f9001122334455667788990011223344556677",
+      "payer": "0x1111111111111111111111111111111111111111",
+      "payee": "0x2222222222222222222222222222222222222222",
+      "amount": "10000000",
+      "validBefore": 1781000000
+    }
+  },
+  "voucher": {
+    "$comment": "Signed under the channel-contract domain, not the APP domain. seq is monotonically increasing; cumulativeAmount is the running total.",
+    "types": {
+      "EIP712Domain": [
+        { "name": "name", "type": "string" },
+        { "name": "version", "type": "string" },
+        { "name": "chainId", "type": "uint256" },
+        { "name": "verifyingContract", "type": "address" }
+      ],
+      "ChannelVoucher": [
+        { "name": "channelId", "type": "bytes32" },
+        { "name": "cumulativeAmount", "type": "uint256" },
+        { "name": "seq", "type": "uint64" }
+      ]
+    },
+    "primaryType": "ChannelVoucher",
+    "domain": { "name": "APPChannel", "version": "1", "chainId": 137, "verifyingContract": "0x4444444444444444444444444444444444444444" },
+    "message": {
+      "channelId": "0x00000000000000000000000000000000000000000000000000000000000000c1",
+      "cumulativeAmount": "200000",
+      "seq": 2
+    }
+  }
+}

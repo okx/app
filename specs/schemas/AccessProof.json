@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://app-protocol.org/schemas/AccessProof.json",
+  "title": "AccessProof",
+  "description": "Buyer -> Seller (post-payment access). Buyer-constructed proof of prior payment, sent in the X-APP-Access header.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "offerId", "proof"],
+  "properties": {
+    "kind": { "enum": ["subscription-id", "channel-id", "siwx"] },
+    "offerId": { "type": "string" },
+    "proof": {
+      "oneOf": [
+        { "$ref": "#/$defs/SubscriptionProof" },
+        { "$ref": "#/$defs/ChannelProof" },
+        { "$ref": "#/$defs/SiwxProof" }
+      ]
+    }
+  },
+  "$defs": {
+    "SubscriptionProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "subId", "payer", "timestamp", "signature"],
+      "properties": {
+        "kind": { "const": "subscription-id" },
+        "subId": { "type": "string" },
+        "payer": { "type": "string" },
+        "timestamp": { "type": "integer", "minimum": 0 },
+        "signature": { "type": "string" }
+      }
+    },
+    "ChannelProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "channelId", "seq", "cumulativeAmount", "signature"],
+      "properties": {
+        "kind": { "const": "channel-id" },
+        "channelId": { "type": "string" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "cumulativeAmount": { "type": "string", "pattern": "^[0-9]+$" },
+        "signature": { "type": "string" }
+      }
+    },
+    "SiwxProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "message", "signature"],
+      "properties": {
+        "kind": { "const": "siwx" },
+        "message": { "type": "string" },
+        "signature": { "type": "string" }
+      }
+    }
+  }
+}

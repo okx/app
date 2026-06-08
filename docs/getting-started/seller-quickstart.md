@@ -6,7 +6,7 @@ A **Seller** is an HTTP service (or another Agent) that wants to charge for a re
 
 ## 1. Register with a Facilitator
 
-You need an API key from at least one Facilitator. The Facilitator is who actually moves the money (on-chain settlement, card-network charging, etc.); the Seller stays out of that path.
+You need an API key from at least one Facilitator. The Facilitator is who actually moves the money (on-chain settlement, etc.); the Seller stays out of that path.
 
 ```
 POST https://facilitator.example.com/api/v1/sellers

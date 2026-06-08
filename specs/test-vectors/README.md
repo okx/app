@@ -8,7 +8,6 @@ Golden test vectors that every conforming APP implementation MUST reproduce byte
 test-vectors/
 ├── exact/
 │   ├── 001-usdc-x-layer.json          # Inputs + expected outputs
-│   ├── 002-card-token.json
 │   └── ...
 ├── metered/
 │   ├── 001-ceiling-llm-call.json

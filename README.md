@@ -1,6 +1,6 @@
 # APP — App Payment Protocol
 
-> One line: **Let AI Agents and HTTP services settle payments automatically — on-chain stablecoins or card networks — through one unified protocol.**
+> One line: **Let AI Agents and HTTP services settle payments automatically with on-chain stablecoins — through one unified protocol.**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Spec Status](https://img.shields.io/badge/spec-draft-orange.svg)](./specs/APP-1-intent-model.md)
@@ -10,24 +10,17 @@
 
 ## What is APP?
 
-APP (App Payment Protocol) is an open standard that lets a **Buyer** (often an AI Agent) pay a **Seller** (an HTTP service or another Agent) over either:
-
-- on-chain ERC-20 transfers (USDC / USDT / any token), or
-- card networks (Mastercard / Visa) via a card-token credential
-
-…through a single unified HTTP flow built on the long-dormant `402 Payment Required` status code.
+APP (App Payment Protocol) is an open standard that lets a **Buyer** (often an AI Agent) pay a **Seller** (an HTTP service or another Agent) with on-chain ERC-20 transfers (USDC / USDT / any token) — through a single unified HTTP flow built on the long-dormant `402 Payment Required` status code.
 
 ```
 ┌──────────────────────────────────────────────────┐
 │              APP Payment Protocol                 │
 │                                                    │
-│  5 intents × 6 credentials = unified protocol     │
+│  5 intents × 5 credentials = unified protocol     │
 │                                                    │
 │  Intents:     exact │ metered │ channel │ escrow │ subscription
-│  Credentials: EIP-3009 │ Permit2 │ Channel-Voucher │ Permit2-Batch │ SIWx │ Card-Token
-│  Rails:       on-chain ERC-20  ─┐
-│                                 ├─ Facilitator routes
-│               Mastercard/Visa ─┘
+│  Credentials: EIP-3009 │ Permit2 │ Channel-Voucher │ Permit2-Batch │ SIWx
+│  Rails:       on-chain ERC-20 ─ Facilitator routes
 └──────────────────────────────────────────────────┘
 ```
 
@@ -38,7 +31,7 @@ Read the [protocol overview](./specs/APP-1-overview.md) for the full picture, or
 APP exists to make M2M and A2A payment a first-class concept on the web, with one wire format covering:
 
 - **Five payment intents, all first-class** — `exact`, `metered`, `channel`, `escrow`, and `subscription` are tagged unions with their own field sets. Pick the shape that matches the business; don't shoehorn everything into "pay $X."
-- **Card-network rails alongside on-chain rails** — the same `PaymentOffer` can be settled in USDC on an EVM chain or as a Mastercard MIT charge. The Seller doesn't need to know which.
+- **Credential-agnostic settlement** — the same `PaymentOffer` can be authorized with EIP-3009, Permit2, or a channel voucher; the Seller doesn't need to know which. Intent (what) and credential (how) are independent tagged unions.
 - **Refunds as a protocol primitive** — four refund intents (`full` / `partial` / `prorated` / `compensation`), executed through the same Facilitator that took payment, keyed by the same `offerId`.
 - **Continued access after payment** — `AccessProof` lets a paid Buyer keep using the resource without re-paying. Three proof modes (`siwx` / `channel-id` / `subscription-id`) cover one-shot, channel, and subscription scenarios respectively.
 - **Stateless Sellers** — the Buyer echoes the original Offer back with the signed Mandate, so the Seller never has to cache pending offers.
