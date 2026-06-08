@@ -1,32 +1,33 @@
-# JSON Schemas (planned)
+# JSON Schemas
 
-Machine-checkable schemas for every wire object in APP/1. These are the canonical type definitions — language-specific types (TypeScript / Go / Rust) are generated from these.
+Machine-checkable schemas (JSON Schema draft 2020-12) for every wire object in APP/1. These are the canonical type definitions — language-specific types (TypeScript / Go / Rust) are generated from these.
 
-## Planned files
+## Files
 
 ```
 schemas/
-├── PaymentOffer.json         Seller → Buyer (in 402 response)
-├── PaymentMandate.json       Buyer → Seller → Facilitator
-├── PaymentReceipt.json       Facilitator → Seller → Buyer
-├── AccessProof.json          Buyer → Seller (post-payment access)
-├── PaymentRefund.json        Seller → Facilitator
-├── RefundReceipt.json        Facilitator → Seller → Buyer
-├── intents/
+├── PaymentOffer.json         Seller → Buyer (in 402 response)        ✅
+├── PaymentMandate.json       Buyer → Seller → Facilitator            ✅
+├── PaymentReceipt.json       Facilitator → Seller → Buyer            ✅
+├── AccessProof.json          Buyer → Seller (post-payment access)    ✅
+├── PaymentRefund.json        Seller → Facilitator                    ✅
+├── RefundReceipt.json        Facilitator → Seller → Buyer            ✅
+├── intents/                                                          ✅
 │   ├── ExactIntent.json
 │   ├── MeteredIntent.json
 │   ├── ChannelIntent.json
 │   ├── EscrowIntent.json
 │   └── SubscriptionIntent.json
-├── credentials/
+├── credentials/                                                      ✅
 │   ├── Eip3009Credential.json
 │   ├── Permit2Credential.json
 │   ├── Permit2BatchCredential.json
 │   ├── ChannelVoucherCredential.json
-│   ├── SiwxCredential.json
-│   └── CardTokenCredential.json
-└── facilitator-openapi.yaml  Full Facilitator HTTP API
+│   └── SiwxCredential.json
+└── facilitator-openapi.yaml  Full Facilitator HTTP API               ⚪ planned
 ```
+
+`PaymentOffer.json` references the intent schemas under `intents/`, and `PaymentMandate.json` references the credential schemas under `credentials/`, via relative `$ref`.
 
 ## Source of truth
 

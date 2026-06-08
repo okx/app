@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://app-protocol.org/schemas/PaymentMandate.json",
+  "title": "PaymentMandate",
+  "description": "Buyer -> Seller -> Facilitator. The Buyer's signed payment authorization in response to a PaymentOffer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "offerRef", "payer", "credential", "signedAt"],
+  "properties": {
+    "protocol": { "const": "app/1" },
+    "offerRef": { "$ref": "#/$defs/OfferRef" },
+    "payer": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$", "description": "Payer address." },
+    "credential": {
+      "description": "Payment credential (tagged union on `kind`).",
+      "oneOf": [
+        { "$ref": "credentials/Eip3009Credential.json" },
+        { "$ref": "credentials/Permit2Credential.json" },
+        { "$ref": "credentials/Permit2BatchCredential.json" },
+        { "$ref": "credentials/ChannelVoucherCredential.json" },
+        { "$ref": "credentials/SiwxCredential.json" }
+      ]
+    },
+    "signedAt": { "type": "string", "format": "date-time", "description": "Mandate signing time (ISO 8601)." },
+    "mandateSignature": { "type": "string", "pattern": "^0x[0-9a-fA-F]+$", "description": "Buyer signature over the whole Mandate (includes the offerHash binding)." }
+  },
+  "$defs": {
+    "OfferRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offerId", "offerHash"],
+      "properties": {
+        "offerId": { "type": "string", "format": "uuid" },
+        "offerHash": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$", "description": "keccak256 of the canonical Offer; anti-tamper binding." }
+      }
+    }
+  }
+}

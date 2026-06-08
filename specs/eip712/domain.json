@@ -1,0 +1,49 @@
+{
+  "$comment": "EIP-712 domain templates for APP/1. NOTE: APP/1 signatures are NOT all produced under a single domain. The APP settlement domain below is used by APP-native bindings; EIP-3009 and Permit2 credentials are signed under the token / Permit2 domains respectively, with the APP binding carried as a witness. See per-file notes.",
+  "app": {
+    "$comment": "APP settlement domain — verified by the Facilitator settlement contract.",
+    "EIP712Domain": [
+      { "name": "name", "type": "string" },
+      { "name": "version", "type": "string" },
+      { "name": "chainId", "type": "uint256" },
+      { "name": "verifyingContract", "type": "address" }
+    ],
+    "domain": {
+      "name": "APP",
+      "version": "1",
+      "chainId": 137,
+      "verifyingContract": "0x3333333333333333333333333333333333333333"
+    }
+  },
+  "token": {
+    "$comment": "ERC-20 token domain — used by EIP-3009 TransferWithAuthorization (verified by the token contract). chainId/verifyingContract/name/version come from the token itself.",
+    "domain": {
+      "name": "USD Coin",
+      "version": "2",
+      "chainId": 137,
+      "verifyingContract": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174"
+    }
+  },
+  "permit2": {
+    "$comment": "Uniswap Permit2 domain — used by permit2 / permit2-batch signatures. Permit2 omits the version field.",
+    "EIP712Domain": [
+      { "name": "name", "type": "string" },
+      { "name": "chainId", "type": "uint256" },
+      { "name": "verifyingContract", "type": "address" }
+    ],
+    "domain": {
+      "name": "Permit2",
+      "chainId": 137,
+      "verifyingContract": "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+    }
+  },
+  "channel": {
+    "$comment": "State-channel contract domain — used by channel vouchers (SigningHint.channelDomain).",
+    "domain": {
+      "name": "APPChannel",
+      "version": "1",
+      "chainId": 137,
+      "verifyingContract": "0x4444444444444444444444444444444444444444"
+    }
+  }
+}

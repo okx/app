@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://app-protocol.org/schemas/intents/ExactIntent.json",
+  "title": "ExactIntent",
+  "description": "Pay an exact amount. For single API calls, file downloads, one-shot services.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "amount"],
+  "properties": {
+    "kind": { "const": "exact" },
+    "amount": { "type": "string", "pattern": "^[0-9]+$", "description": "Exact amount in atomic units (decimal string)." },
+    "memo": { "type": "string", "description": "Human-readable payment note." }
+  }
+}

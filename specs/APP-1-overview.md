@@ -1,6 +1,6 @@
 # App Payment Protocol (APP/1) — 协议概述
 
-> 一句话：**让 AI Agent 和 HTTP 服务之间能用链上稳定币或银行卡自动完成付费。**
+> 一句话：**让 AI Agent 和 HTTP 服务之间能用链上稳定币自动完成付费。**
 
 ---
 
@@ -10,7 +10,6 @@ Buyer（付款方）想调用 Seller（收款方）的付费 API 或服务。
 
 当前的痛点：
 - x402 / MPP 只支持"一种价格一次付清"，不支持订阅、通道、托管、按量等复杂场景
-- 链上支付和卡支付是两套独立系统，无法统一
 - 没有标准的退款协议
 - 没有"付一次钱后持续免费访问"的标准 AccessProof
 
@@ -20,16 +19,14 @@ APP 协议的定位：
 ┌──────────────────────────────────────────────────┐
 │              APP Payment Protocol                 │
 │                                                    │
-│  5 种业务意图 × 6 种支付凭证 = 统一协议            │
+│  5 种业务意图 × 5 种支付凭证 = 统一协议            │
 │                                                    │
 │  意图层:  exact │ metered │ channel │ escrow │ sub │
 │           ─────────────────────────────────────    │
 │  凭证层:  EIP-3009 │ Permit2 │ Channel-Voucher   │
-│           │ Permit2-Batch │ SIWx │ Card-Token     │
+│           │ Permit2-Batch │ SIWx                 │
 │                                                    │
-│  结算轨道: 链上 ERC-20 ─┐                          │
-│                          ├─ Facilitator 路由       │
-│           卡网络 MC/Visa ─┘                        │
+│  结算轨道: 链上 ERC-20 ─ Facilitator 路由          │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -38,13 +35,13 @@ APP 协议的定位：
 ## 2. 核心流程（一张图）
 
 ```
-Buyer                       Seller                    Facilitator          链上/卡网络
+Buyer                       Seller                    Facilitator          链上
   │                           │                           │                    │
   │── GET /api/data ─────────►│                           │                    │
   │                           │                           │                    │
   │◄── 402 + PaymentOffer ───│                           │                    │
   │   (意图:exact/$5,         │                           │                    │
-  │    接受:eip3009/card-token)│                           │                    │
+  │    接受:eip3009/permit2)  │                           │                    │
   │                           │                           │                    │
   │  Buyer 选择支付方式,签名   │                           │                    │
   │                           │                           │                    │
@@ -68,7 +65,7 @@ Buyer                       Seller                    Facilitator          链�
 |---|---|---|
 | **Buyer** | 签名授权付款 | 不直接上链（Facilitator 代劳） |
 | **Seller** | 生成报价、转发请求、验证访问 | 不缓存 Offer（Buyer 回传） |
-| **Facilitator** | 验签、上链/调卡、收手续费 | 不判断业务交付、不推送 webhook |
+| **Facilitator** | 验签、上链、收手续费 | 不判断业务交付、不推送 webhook |
 
 ---
 
@@ -120,28 +117,27 @@ Month 12: 最后一期 → 订阅完成
 
 ---
 
-## 4. 两种支付轨道
+## 4. 结算路径（链上）
 
-Buyer 选择用链上还是卡支付——**意图相同，凭证不同**。
+结算统一走链上 ERC-20。**意图与凭证解耦**——同一个 Offer，Buyer 可用不同的链上凭证授权，Seller 无感。
 
 ```
 PaymentOffer (intent: exact, $5)
   │
-  ├── Buyer 选 eip3009     → 链上 ERC-20 转账     → onchain receipt
+  ├── Buyer 选 eip3009  → transferWithAuthorization → onchain receipt
   │
-  └── Buyer 选 card-token  → Mastercard MIT 扣款  → cardSettlement receipt
+  └── Buyer 选 permit2  → Permit2 transferFrom      → onchain receipt
 ```
 
-Seller 不需要知道 Buyer 用哪种方式。
+Seller 不需要知道 Buyer 用哪种凭证。
 
-| 维度 | 链上 (ERC-20) | 卡网络 (Mastercard/Visa) |
-|---|---|---|
-| 适用资产 | USDC / USDT / 任何 ERC-20 | 法币（USD/EUR/...） |
-| 结算速度 | 秒级（链上确认） | 秒级（授权）+ T+1 清算 |
-| 微支付 | ✅ L2 gas 极低 | ❌ 卡网络有最低金额 |
-| 需要钱包 | ✅ | ❌ 绑卡即可 |
-| 退款 | 链上退 | 卡网络退 |
-| 合规成本 | 低 | 高（PCI DSS） |
+| 维度 | 链上 (ERC-20) |
+|---|---|
+| 适用资产 | USDC / USDT / 任何 ERC-20 |
+| 结算速度 | 秒级（链上确认） |
+| 微支付 | ✅ L2 gas 极低 |
+| 需要钱包 | ✅ |
+| 退款 | 链上退 |
 
 ---
 
@@ -161,7 +157,7 @@ Seller 主动发起退款（本版本不支持 Buyer 申请退款）。
 退款也走 Facilitator 统一接口：
 
 ```
-Seller → POST /offers/{offerId}/refund → Facilitator → 链上退/卡退 → RefundReceipt
+Seller → POST /offers/{offerId}/refund → Facilitator → 链上退 → RefundReceipt
 ```
 
 ---
@@ -215,9 +211,9 @@ settle 接口根据 `offer.intent.kind` 内部路由：
 Facilitator 收到 (offer, mandate):
   1. 验证 keccak256(offer) == mandate.offerRef.offerHash
   2. 读 offer.intent.kind → exact / metered / channel / escrow / subscription
-  3. 读 mandate.credential.kind → eip3009 / permit2 / card-token / ...
+  3. 读 mandate.credential.kind → eip3009 / permit2 / ...
   4. (intent, credential) 组合路由到对应 handler
-  5. 执行结算（链上 or 卡网络）
+  5. 执行结算（链上）
   6. 返回 receipt
 ```
 
@@ -228,7 +224,6 @@ Facilitator 收到 (offer, mandate):
 | 维度 | APP/1 (本协议) | x402 V2 | MPP |
 |---|---|---|---|
 | 支付意图 | 5 种 tagged union | 扁平 scheme 字段 | 扁平 scheme 字段 |
-| 卡网络支付 | ✅ card-token | ❌ 仅链上 | ❌ 仅链上 |
 | 退款 | ✅ 协议级原语 | ❌ 无 | ❌ 无 |
 | 持续访问 | ✅ AccessProof 3 种 | ❌ 仅 bearer token | ❌ session-based |
 | 订阅 | ✅ SubscriptionIntent | ❌ 无 | ❌ 无 |
@@ -300,7 +295,7 @@ Seller 不缓存 Offer。Buyer 回传 Offer + Mandate，Seller 直接转发给 F
 ```
 1. 收到 402 + PaymentOffer
 2. 读取 offer.intent.kind 和 offer.signingHint
-3. 选择凭证类型 (eip3009 / card-token / ...)，用钱包签名
+3. 选择凭证类型 (eip3009 / permit2 / ...)，用钱包签名
 4. 构造 PaymentMandate → 连同原始 Offer → 重新请求
 5. 收到 200 + Receipt → 后续用 AccessProof 免付访问
 ```

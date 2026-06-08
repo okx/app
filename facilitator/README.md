@@ -1,6 +1,6 @@
 # Reference Facilitator (planned)
 
-A runnable reference Facilitator. The Facilitator is the service that actually moves money — submits on-chain transactions, charges cards, and returns receipts. Sellers and Buyers never touch the chain directly; the Facilitator does it for them.
+A runnable reference Facilitator. The Facilitator is the service that actually moves money — submits on-chain transactions and returns receipts. Sellers and Buyers never touch the chain directly; the Facilitator does it for them.
 
 Operating a Facilitator is the role that **earns** the protocol fee (`feeBps` on each Offer).
 
@@ -26,9 +26,6 @@ facilitator/
 │   │   ├── eip3009.go         EIP-3009 transferWithAuthorization submission
 │   │   ├── permit2.go         Permit2 settlement
 │   │   └── reorg.go           Confirmation tracking
-│   ├── card/
-│   │   ├── lithic.go          Lithic adapter (card-token)
-│   │   └── marqeta.go         Marqeta adapter
 │   ├── store/
 │   │   ├── offers.go          offerId → state
 │   │   ├── charges.go         per-cycle charges
@@ -58,4 +55,4 @@ The reference Facilitator is **not** intended for production traffic at scale. I
 2. Be a known-good peer for SDK tests.
 3. Give would-be Facilitator operators a working starting point.
 
-Production deployments will diverge — particularly around hot-wallet management, PCI scope, and high-availability storage.
+Production deployments will diverge — particularly around hot-wallet management and high-availability storage.

@@ -32,7 +32,6 @@
    - 6.5 SubscriptionIntent — 订阅支付场景
    - 6.6 订阅 Charge-by-Seller 流程
    - 6.7 退款流程示例
-   - 6.8 卡支付场景 (Mastercard)
 7. Facilitator 统一 API
 8. 与 x402 / MPP 的对比
 9. 安全模型
@@ -251,8 +250,7 @@ type CredentialKind =
   | 'permit2'
   | 'permit2-batch'
   | 'channel-voucher'
-  | 'siwx'
-  | 'card-token';
+  | 'siwx';
 
 /**
  * ISO 8601 时间戳字符串
@@ -615,7 +613,7 @@ interface SubscriptionPlan {
 ### 3.3 SigningHint
 
 SigningHint 告知 Buyer 应该使用哪种凭证机制来签署支付授权。
-不同的凭证类型对应不同的结算通道：链上合约（ERC-20）或卡网络（Mastercard/Visa）。
+不同的凭证类型对应不同的链上结算方式（ERC-20 / Permit2 等）。
 
 ```typescript
 interface SigningHint {
@@ -633,9 +631,6 @@ interface SigningHint {
 
   /** Permit2 合约地址 (如果 credentialTypes 包含 permit2 / permit2-batch) */
   permit2Address?: PartyRef;
-
-  /** 卡支付配置 — 用于 card-token 凭证 */
-  cardPayment?: CardPaymentConfig;
 }
 
 interface SiwxConfig {
@@ -654,32 +649,16 @@ interface SiwxConfig {
   /** nonce 获取端点 */
   nonceEndpoint?: string;
 }
-
-interface CardPaymentConfig {
-  /** 支持的卡网络 */
-  supportedNetworks: ('mastercard' | 'visa' | 'amex')[];
-
-  /** 绑卡 + 3DS 认证页面 URL (Buyer 首次绑卡时访问) */
-  enrollmentUrl: string;
-
-  /** 支持的货币 (ISO 4217) */
-  currencies: string[];
-}
 ```
 
-**链上支付与卡支付共存**：
+**多凭证声明示例**：
 
-Seller 可以同时声明支持链上和卡网络两种支付方式，Buyer 自行选择：
+Seller 可以同时声明支持多种链上凭证，Buyer 自行选择：
 
 ```json
 {
-  "credentialTypes": ["eip3009", "permit2", "card-token"],
-  "eip712Domain": { "name": "A2APay", "version": "1", "chainId": 196, ... },
-  "cardPayment": {
-    "supportedNetworks": ["mastercard", "visa"],
-    "enrollmentUrl": "https://pay.facilitator.com/enroll",
-    "currencies": ["USD", "EUR"]
-  }
+  "credentialTypes": ["eip3009", "permit2"],
+  "eip712Domain": { "name": "A2APay", "version": "1", "chainId": 196, ... }
 }
 ```
 
@@ -729,7 +708,7 @@ interface OfferRef {
 }
 ```
 
-#### PaymentCredential — 六种凭证类型
+#### PaymentCredential — 五种凭证类型
 
 ```typescript
 type PaymentCredential =
@@ -737,8 +716,7 @@ type PaymentCredential =
   | Permit2Cred
   | Permit2BatchCred
   | ChannelVoucherCred
-  | SiwxCred
-  | CardTokenCred;
+  | SiwxCred;
 ```
 
 ##### EIP3009Cred — 基于 EIP-3009 (transferWithAuthorization) 的凭证
@@ -926,62 +904,6 @@ interface SiwxCred {
 }
 ```
 
-##### CardTokenCred — 卡网络代币化凭证
-
-适用于 Mastercard / Visa 等传统卡网络支付。Buyer 首次通过 3DS 认证绑卡后，
-Facilitator 获得网络代币（MDES/VTS），后续 Agent 使用代币发起 MIT（商户发起交易），
-无需人工干预。
-
-```typescript
-interface CardTokenCred {
-  /** 凭证标签 */
-  kind: 'card-token';
-
-  /** 卡网络代币 (由 Mastercard MDES / Visa VTS 生成，非真实卡号) */
-  token: string;
-
-  /** MIT 协议 ID (首次 3DS 认证时与发卡行建立的扣款协议) */
-  agreementId: string;
-
-  /** 卡网络 */
-  cardNetwork: 'mastercard' | 'visa' | 'amex';
-
-  /** 代币类型: gateway = 网关级代币, network = 网络级代币 (MDES/VTS) */
-  tokenType: 'gateway' | 'network';
-
-  /** 到期月 (MM) */
-  expiryMonth: string;
-
-  /** 到期年 (YYYY) */
-  expiryYear: string;
-}
-```
-
-**关键概念：**
-
-- **Token**：不是真实卡号，而是 Mastercard MDES 或 Visa VTS 生成的网络级代币，PCI DSS 合规
-- **AgreementId**：首次 3DS 认证时建立的 MIT 协议，允许后续无人参与的商户发起交易
-- **MIT (Merchant Initiated Transaction)**：Agent/Facilitator 作为商户角色发起扣款，无需 3DS 挑战
-
-**绑卡流程（一次性，需要 User 参与）：**
-
-```
-1. User 访问 Facilitator 提供的 enrollmentUrl
-2. 在安全环境中输入卡号
-3. 3DS 认证 (INITIATE_AUTHENTICATION → AUTHENTICATE_PAYER)
-4. 首次 VERIFY + TOKENIZE → 获得 token + agreementId
-5. Facilitator 安全存储 token + agreementId (Buyer Agent 只保存引用 ID)
-6. 后续 Agent 付费时：传 cardTokenRefId → Facilitator 用存储的 token 调卡网络
-```
-
-**注意：Buyer Agent 不直接持有 token**。token 存储在 Facilitator 端（PCI DSS 合规环境）。
-Buyer Agent 持有的是一个 `cardTokenRefId`（Facilitator 内部的索引 ID），通过 Facilitator API 触发扣款。
-
-因此实际 Mandate 中的 CardTokenCred 有两种使用形态：
-
-- **Facilitator-hosted**（推荐）：Buyer 传 `cardTokenRefId`，Facilitator 内部查找 token 并调卡网络
-- **Agent-held**（高级）：Buyer Agent 自己持有 token（需要 Agent 环境满足 PCI DSS）
-
 ### 3.5 PaymentReceipt
 
 PaymentReceipt 由 Facilitator 生成，确认支付操作的结果。
@@ -1007,9 +929,6 @@ interface PaymentReceipt {
 
   /** 链上交易信息 (链上支付时填) */
   onchain?: OnchainInfo;
-
-  /** 卡网络结算信息 (卡支付时填) */
-  cardSettlement?: CardSettlementInfo;
 
   /** 访问令牌 — 支付成功后返回的资源访问凭据 */
   accessToken?: AccessTokenInfo;
@@ -1059,33 +978,6 @@ interface RefundIndex {
   amount: Amount;
   /** 退款时间 */
   refundedAt: Timestamp;
-}
-```
-
-#### CardSettlementInfo — 卡网络结算信息
-
-```typescript
-interface CardSettlementInfo {
-  /** 卡网络 */
-  cardNetwork: 'mastercard' | 'visa' | 'amex';
-
-  /** 授权码 (卡网络返回) */
-  authorizationCode: string;
-
-  /** 卡号后 4 位 (脱敏) */
-  last4: string;
-
-  /** 响应码 ("00" = 批准) */
-  responseCode: string;
-
-  /** 结算金额 (法币 atomic units，如美分) */
-  settledAmount: string;
-
-  /** 结算货币 (ISO 4217) */
-  currency: string;
-
-  /** 交易参考号 (用于退款和对账) */
-  transactionRef: string;
 }
 ```
 
@@ -1231,39 +1123,8 @@ RefundCredential 是退款操作使用的凭证，与 PaymentCredential 对应�
 ```typescript
 type RefundCredential =
   | Permit2RefundCred
-  | EIP3009RefundCred
-  | CardRefundCred;
+  | EIP3009RefundCred;
 ```
-
-##### CardRefundCred — 卡网络退款凭证
-
-适用于通过卡网络（Mastercard / Visa）完成的原路退款。Facilitator 使用原交易参考号
-向卡网络发起退款请求。
-
-```typescript
-interface CardRefundCred {
-  /** 凭证标签 */
-  kind: 'card-refund';
-
-  /** 原交易参考号 (from CardSettlementInfo.transactionRef) */
-  originalTransactionRef: string;
-
-  /** 退款金额 */
-  refundAmount: string;
-
-  /** 退款货币 (ISO 4217) */
-  currency: string;
-
-  /** 卡网络 */
-  cardNetwork: 'mastercard' | 'visa' | 'amex';
-}
-```
-
-**设计要点：**
-
-- `originalTransactionRef` 与原 PaymentReceipt 中 `cardSettlement.transactionRef` 一致，确保退款关联到正确的原始交易
-- 退款金额可以 ≤ 原交易金额（支持部分退款）
-- Facilitator 通过 MPGS Refund API 提交退款，卡网络原路返还至持卡人
 
 ##### EIP3009RefundCred — 基于 EIP-3009 的退款凭证
 
@@ -1417,9 +1278,6 @@ interface RefundReceipt {
   /** 链上退款信息 (链上退款时填) */
   onchain?: OnchainInfo;
 
-  /** 卡网络退款结算信息 (卡退款时填) */
-  cardSettlement?: CardSettlementInfo;
-
   /** 失败信息 */
   failure?: FailureInfo;
 
@@ -1432,11 +1290,11 @@ interface RefundReceipt {
 
 | Payment Intent         | 典型 RefundIntent           | 典型 RefundCredential              | 资金来源                    |
 |------------------------|----------------------------|------------------------------------|----------------------------|
-| exact                  | full / partial             | eip3009-refund / card-refund       | Seller 钱包 / 卡网络       |
-| metered                | partial                    | eip3009-refund / card-refund       | Seller 钱包 / 卡网络       |
+| exact                  | full / partial             | eip3009-refund                     | Seller 钱包                |
+| metered                | partial                    | eip3009-refund                     | Seller 钱包                |
 | channel (closed)       | partial                    | eip3009-refund                     | Seller 钱包               |
 | escrow                 | full / partial             | escrow-release                     | 合约托管                   |
-| subscription           | partial / prorated         | permit2-refund / card-refund       | Seller 钱包 / 卡网络       |
+| subscription           | partial / prorated         | permit2-refund                     | Seller 钱包                |
 
 ### 5.5 退款设计约束
 
@@ -1450,7 +1308,7 @@ interface RefundReceipt {
 
 ## 6. 场景示例
 
-本节通过具体场景展示五种意图的端到端流程 (§6.1–§6.5)，以及进阶场景 (§6.6–§6.8)。
+本节通过具体场景展示五种意图的端到端流程 (§6.1–§6.5)，以及进阶场景 (§6.6–§6.7)。
 
 ### 6.1 ExactIntent — 精确支付场景
 
@@ -1711,111 +1569,6 @@ interface RefundReceipt {
 ```
 
 ---
-### 6.8 卡支付场景 (Mastercard)
-
-**场景：Buyer Agent 使用 Mastercard 网络代币支付 API 调用费用。**
-
-这是 APP/1 意图模型的核心优势体现：卡支付与链上支付使用**完全相同的协议流程**，
-仅凭证类型（credential kind）不同。Seller 无需关心 Buyer 使用哪种支付方式。
-
-```
-  Buyer Agent              Seller                  Facilitator              MPGS / Mastercard
-    │                        │                         │                         │
-    │── GET /api/v1 ────────►│                         │                         │
-    │                        │                         │                         │
-    │◄── 402 + PaymentOffer ─│                         │                         │
-    │    intent: exact       │                         │                         │
-    │    amount: "500"       │                         │                         │
-    │    (USD cents)         │                         │                         │
-    │    signingHint:        │                         │                         │
-    │      credentialTypes:  │                         │                         │
-    │        [eip3009,       │                         │                         │
-    │         card-token]    │                         │                         │
-    │      cardPayment:      │                         │                         │
-    │        enrollmentUrl,  │                         │                         │
-    │        currencies:[USD]│                         │                         │
-    │                        │                         │                         │
-    │  [Buyer picks          │                         │                         │
-    │   card-token cred]     │                         │                         │
-    │                        │                         │                         │
-    │── PaymentMandate ─────────────────────────────►│                         │
-    │   credential:          │                         │                         │
-    │     kind: card-token   │                         │                         │
-    │     token: (ref ID)    │                         │                         │
-    │     agreementId: ...   │                         │                         │
-    │     cardNetwork:       │                         │                         │
-    │       mastercard       │                         │                         │
-    │                        │                         │                         │
-    │                        │                         │── PAY (MIT) ──────────►│
-    │                        │                         │   token + agreementId   │
-    │                        │                         │   amount: $5.00         │
-    │                        │                         │                         │
-    │                        │                         │◄── AUTH CODE 123456 ───│
-    │                        │                         │    responseCode: "00"   │
-    │                        │                         │    transactionRef: ...  │
-    │                        │                         │                         │
-    │◄── PaymentReceipt ────────────────────────────│                         │
-    │    status: success     │                         │                         │
-    │    cardSettlement:     │                         │                         │
-    │      cardNetwork:      │                         │                         │
-    │        mastercard      │                         │                         │
-    │      authCode: 123456  │                         │                         │
-    │      last4: "4242"     │                         │                         │
-    │      responseCode: "00"│                         │                         │
-    │      settledAmount:    │                         │                         │
-    │        "500"           │                         │                         │
-    │      currency: "USD"   │                         │                         │
-    │    + accessToken       │                         │                         │
-    │                        │                         │                         │
-    │── GET /api/v1 ────────►│                         │                         │
-    │   + X-APP-Access       │                         │                         │
-    │◄── 200 + data ────────│                         │                         │
-    │                        │                         │                         │
-```
-
-**关键观察：与链上支付的统一性**
-
-| 步骤           | 链上支付 (eip3009)              | 卡支付 (card-token)              |
-|---------------|--------------------------------|----------------------------------|
-| Offer         | 完全相同                        | 完全相同                          |
-| Mandate       | credential.kind = 'eip3009'    | credential.kind = 'card-token'   |
-| Facilitator   | 提交链上交易                    | 调 MPGS PAY API (MIT)            |
-| Receipt       | onchain: { txHash, ... }       | cardSettlement: { authCode, ... }|
-| AccessProof   | 完全相同                        | 完全相同                          |
-
-Seller 的 Offer 同时声明 `credentialTypes: ["eip3009", "permit2", "card-token"]`，
-Buyer Agent 根据自身持有的凭证自动选择最优支付方式。这就是意图-凭证解耦的价值。
-
-**完整 PaymentMandate JSON 示例（卡支付）：**
-
-```json
-{
-  "protocol": "app/1",
-  "offerRef": {
-    "offerId": "f7e6d5c4-b3a2-4190-8876-543210abcdef",
-    "offerHash": "0xabc123..."
-  },
-  "payer": {
-    "address": "buyer-agent-001",
-    "role": "buyer"
-  },
-  "credential": {
-    "kind": "card-token",
-    "token": "cardTokenRef_abc123",
-    "agreementId": "MIT_AGR_20260101_001",
-    "cardNetwork": "mastercard",
-    "tokenType": "network",
-    "expiryMonth": "12",
-    "expiryYear": "2028"
-  },
-  "signedAt": "2026-05-14T15:30:00Z"
-}
-```
-
-> **注意**：上述 `token` 字段在 Facilitator-hosted 模式下是 Facilitator 内部的索引 ID（`cardTokenRefId`），
-> 而非真实的 MDES 网络代币。Facilitator 内部查找真实 token 并调用卡网络 API。
-
----
 ## 7. Facilitator 统一 API
 
 本节定义 Facilitator 对外暴露的统一 API。Facilitator 作为支付中继，为 Seller 提供标准化的结算接口。
@@ -1824,7 +1577,7 @@ Buyer Agent 根据自身持有的凭证自动选择最优支付方式。这就�
 
 1. **统一入口 `/settle`** — 所有支付结算通过同一个端点，Facilitator 根据 `offer.intent.kind` 内部路由到对应的 handler。
 2. **offerId 作为唯一关联键** — 所有后续操作 (查询、扣款、退款、取消) 均以 offerId 作为资源路径的关联键。
-3. **同步阻塞等待结果** — settle 接口同步等待链上确认或卡网络授权完成后返回，调用方无需轮询。
+3. **同步阻塞等待结果** — settle 接口同步等待链上确认完成后返回，调用方无需轮询。
 4. **status 取值** — `"success"` | `"timeout"` | `"failed"`，语义清晰无歧义。
 
 ### 接口列表
@@ -1880,7 +1633,6 @@ Content-Type: application/json
       "blockNumber": 12345678,
       "confirmations": 1
     },
-    "cardSettlement": null,
     "accessToken": "eyJhbGciOiJFZERTQSIs..."
   }
 }
@@ -1952,7 +1704,7 @@ Content-Type: application/json
 
 ### refund 接口 (同步)
 
-Seller 发起退款请求。Facilitator 同步执行链上退款交易或卡网络退款。
+Seller 发起退款请求。Facilitator 同步执行链上退款交易。
 
 ```
 POST /api/v1/pay/offers/{offerId}/refund
@@ -2037,7 +1789,7 @@ Facilitator 收到 settle 请求后，按以下步骤处理：
    → exact | metered | channel | escrow | subscription
 
 3. 读取 mandate.credential.kind
-   → eip3009 | permit2 | permit2-batch | channel-voucher | card-token | siwx
+   → eip3009 | permit2 | permit2-batch | channel-voucher | siwx
 
 4. (intent.kind, credential.kind) 组合路由到具体 handler:
 
@@ -2046,18 +1798,15 @@ Facilitator 收到 settle 请求后，按以下步骤处理：
    ├──────────────┼──────────────┼──────────────────────────────┤
    │ exact        │ eip3009      │ ExactEIP3009Handler          │
    │ exact        │ permit2      │ ExactPermit2Handler          │
-   │ exact        │ card-token   │ ExactCardHandler             │
    │ metered      │ permit2      │ MeteredPermit2Handler        │
-   │ metered      │ card-token   │ MeteredCardHandler           │
    │ channel      │ eip3009      │ ChannelOpenHandler           │
    │ escrow       │ permit2      │ EscrowLockHandler            │
    │ subscription │ permit2-batch│ SubscriptionActivateHandler  │
-   │ subscription │ card-token   │ SubscriptionCardHandler      │
    └──────────────┴──────────────┴──────────────────────────────┘
 
-5. 执行结算 (链上交易 or 卡网络 PAY API)
+5. 执行结算 (链上交易)
 
-6. 等待确认 (链上 block confirmation or 卡网络 authorization)
+6. 等待确认 (链上 block confirmation)
 
 7. 构建并返回 PaymentReceipt
 ```
@@ -2113,13 +1862,8 @@ Facilitator 收到 settle 请求后，按以下步骤处理：
 │                      │                     │                     │                      │
 │ 退款原语              │ ✅ 完整退款协议      │ ❌ 无退款机制        │ ❌ 无退款机制         │
 │                      │ 4种退款意图 +        │ 退款完全在链下/      │ 同 x402              │
-│                      │ 5种退款凭证 +        │ 应用层处理           │                      │
+│                      │ 2种退款凭证 +        │ 应用层处理           │                      │
 │                      │ 跨意图退款矩阵       │                     │                      │
-├──────────────────────┼─────────────────────┼─────────────────────┼──────────────────────┤
-│ 卡网络支付            │ ✅ card-token        │ ❌ 仅链上            │ ❌ 仅链上             │
-│                      │ credential 支持      │ 无传统卡网络支付     │ 无传统卡网络支付      │
-│                      │ Mastercard/Visa/Amex │ 通道                │ 通道                 │
-│                      │ MIT + 网络代币化     │                     │                      │
 └──────────────────────┴─────────────────────┴─────────────────────┴──────────────────────┘
 ```
 
@@ -2212,22 +1956,6 @@ APP/1 的退款协议使退款流程同样结构化、可验证、可审计。
 ├────┼────────────────────────┼─────────────────────────────┼───────────────────────────────────┤
 │ 12 │ 元数据泄露              │ 通过 HTTP Header 泄露       │ 敏感字段加密传输 (HTTPS);         │
 │    │                        │ 支付信息                    │ Facilitator 公钥可加密 Mandate    │
-├────┼────────────────────────┼─────────────────────────────┼───────────────────────────────────┤
-│ 13 │ 卡 Token 泄露          │ 网络代币被窃取用于未授权    │ PCI DSS 合规环境存储;             │
-│    │                        │ 交易                        │ Facilitator 托管 token，Agent 仅  │
-│    │                        │                             │ 持有 refId; MIT 需 agreementId   │
-├────┼────────────────────────┼─────────────────────────────┼───────────────────────────────────┤
-│ 14 │ MIT 滥用               │ Facilitator 利用 agreement  │ agreementId 限定商户+金额范围;    │
-│    │                        │ 发起超范围的商户发起交易     │ Facilitator 风控引擎限额;         │
-│    │                        │                             │ 发卡行 MIT 监控 + 持卡人通知     │
-├────┼────────────────────────┼─────────────────────────────┼───────────────────────────────────┤
-│ 15 │ 卡网络退单/Chargeback  │ 持卡人发起争议退单造成      │ 完整审计追踪 (Offer→Mandate→      │
-│    │                        │ 商户资金损失                │ Receipt); 3DS 认证记录转移       │
-│    │                        │                             │ 举证责任; PaymentReceipt 存证    │
-├────┼────────────────────────┼─────────────────────────────┼───────────────────────────────────┤
-│ 16 │ 卡号绑定劫持            │ enrollmentUrl 被替换为      │ enrollmentUrl 必须 HTTPS;         │
-│    │                        │ 钓鱼页面窃取卡信息          │ 3DS 认证验证发卡行域名;           │
-│    │                        │                             │ Facilitator 公钥固定绑定          │
 └────┴────────────────────────┴─────────────────────────────┴───────────────────────────────────┘
 ```
 
@@ -2556,15 +2284,6 @@ APP/1 的意图是预定义的，无法表达任意的 Agent 授权逻辑。例�
 | 条款绑定            | TermsBinding              | 将业务条款哈希编码到链上签名中的安全机制                        |
 | Offer 哈希          | OfferHash                 | PaymentOffer 内容的 keccak256 哈希，用于防篡改绑定             |
 | 争议期              | Dispute Period            | 通道关闭或托管交付完成后的链上挑战窗口                          |
-| MIT                 | Merchant Initiated Transaction | 商户发起交易，无需持卡人在场，基于预先建立的 agreement     |
-| 3DS                 | 3D Secure                 | 卡网络的持卡人认证协议，用于验证持卡人身份                      |
-| MDES                | Mastercard Digital Enablement Service | Mastercard 网络代币化服务，将真实卡号替换为网络代币  |
-| VTS                 | Visa Token Service        | Visa 网络代币化服务，将真实卡号替换为网络代币                    |
-| PCI DSS             | Payment Card Industry Data Security Standard | 支付卡行业数据安全标准                      |
-| CardTokenCred       | Card Token Credential     | 卡网络代币化凭证，APP/1 的第六种 PaymentCredential 类型          |
-| CardRefundCred      | Card Refund Credential    | 卡网络退款凭证，基于原交易参考号发起原路退款                     |
-| PayFac              | Payment Facilitator       | 支付聚合商，Facilitator 在卡网络中的对应角色                     |
-| MPGS                | Mastercard Payment Gateway Services | Mastercard 支付网关服务，Facilitator 调用的卡网络 API |
 
 ### 11.3 参考标准
 
@@ -2588,6 +2307,7 @@ APP/1 的意图是预定义的，无法表达任意的 Agent 授权逻辑。例�
 | 1.1.0-draft   | 2026-05-14 | 新增 Mastercard 卡支付集成：CardTokenCred、CardRefundCred、卡支付场景、卡安全威胁模型 |
 | 1.2.0-draft   | 2026-05-14 | 移除 mandateId/receiptId (offerId 统一为唯一业务键)；新增 X-APP-Offer Buyer 回传机制；完善退款协议 (PaymentRefund/RefundReceipt/RefundIntent)；新增 Facilitator 统一 API |
 | 1.3.0-draft   | 2026-05-18 | 重构文档结构：新增 §4 AccessProof 访问证明；新增 §6.1–6.5 五种意图场景示例；退款协议独立为 §5；Facilitator API 独立为 §7；修正 §2.2 消息流方向；修复 PaymentReceipt 截断 |
+| 1.4.0-draft   | 2026-06-03 | 移除 Mastercard 卡支付集成：删除 CardTokenCred / CardRefundCred / CardPaymentConfig / CardSettlementInfo、§6.8 卡支付场景、卡相关安全威胁 (#13–16) 与术语表条目；凭证集从 6 种回到 5 种；协议聚焦链上稳定币结算 |
 
 ---
 

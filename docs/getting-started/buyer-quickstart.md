@@ -2,7 +2,7 @@
 
 > **Status:** outline only. SDK not yet implemented.
 
-A **Buyer** is whoever holds the wallet (or card) and pays for the resource. Most often this is an AI Agent making programmatic calls, but it can also be a normal user-facing app.
+A **Buyer** is whoever holds the wallet and pays for the resource. Most often this is an AI Agent making programmatic calls, but it can also be a normal user-facing app.
 
 ## Five steps
 
@@ -19,8 +19,7 @@ import { withAppPayment } from "@app-protocol/fetch";
 
 const fetch = withAppPayment(globalThis.fetch, {
   signer: yourEthersSigner,            // EOA wallet for on-chain credentials
-  cardToken: process.env.CARD_TOKEN,   // optional, for card-token credential
-  prefer: ["eip3009", "permit2", "card-token"],
+  prefer: ["eip3009", "permit2"],
 });
 
 const res = await fetch("https://api.example.com/data");

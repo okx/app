@@ -1,0 +1,35 @@
+{
+  "$comment": "SubscriptionIntent signed payloads. activation binds the full subscription terms via SubscriptionTermsBinding (§9.2); per-cycle charges reuse that authorization and require no new Buyer signature.",
+  "activate": {
+    "$comment": "Subscription activation. SubscriptionTermsBinding is carried as the Permit2-batch witness (see credentials/permit2-batch.json); the enclosing PermitBatchWitnessTransferFrom is signed under the Permit2 domain. The struct shown here is the witness sub-struct as defined in §9.2.",
+    "types": {
+      "EIP712Domain": [
+        { "name": "name", "type": "string" },
+        { "name": "version", "type": "string" },
+        { "name": "chainId", "type": "uint256" },
+        { "name": "verifyingContract", "type": "address" }
+      ],
+      "SubscriptionTermsBinding": [
+        { "name": "termsHash", "type": "bytes32" },
+        { "name": "offerId", "type": "bytes16" },
+        { "name": "maxPeriods", "type": "uint32" },
+        { "name": "maxAmountPerPeriod", "type": "uint256" },
+        { "name": "startTimestamp", "type": "uint64" },
+        { "name": "periodSec", "type": "uint32" }
+      ]
+    },
+    "primaryType": "SubscriptionTermsBinding",
+    "domain": { "name": "APP", "version": "1", "chainId": 137, "verifyingContract": "0x3333333333333333333333333333333333333333" },
+    "message": {
+      "termsHash": "0x5e1a2b3c4d5e6f708192a3b4c5d6e7f80910111213141516171819202122232425",
+      "offerId": "0xf7e6d5c4b3a241908876543210abcdef",
+      "maxPeriods": 12,
+      "maxAmountPerPeriod": "16000000",
+      "startTimestamp": 1781000000,
+      "periodSec": 2592000
+    }
+  },
+  "charge": {
+    "$comment": "Per-cycle charge requires NO new Buyer signature. The on-chain subscription contract authorizes each charge against the activation-time SubscriptionTermsBinding, verifying: termsHash matches, currentPeriod <= maxPeriods, chargeAmount <= maxAmountPerPeriod, and block.timestamp falls in the period window startTimestamp + (period-1)*periodSec (§6.6, §9.2)."
+  }
+}
