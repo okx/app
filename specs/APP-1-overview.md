@@ -1,255 +1,258 @@
-# App Payment Protocol (APP/1) — 协议概述
+# App Payment Protocol (APP/1) — Protocol Overview
 
-> 一句话：**让 AI Agent 和 HTTP 服务之间能用链上稳定币自动完成付费。**
+> In one sentence: **enable AI agents and HTTP services to complete payments automatically with on-chain stablecoins.**
 
 ---
 
-## 1. 协议解决什么问题
+## 1. What problem does the protocol solve
 
-Buyer（付款方）想调用 Seller（收款方）的付费 API 或服务。
+A Buyer (payer) wants to call a paid API or service offered by a Seller (payee).
 
-当前的痛点：
-- x402 / MPP 只支持"一种价格一次付清"，不支持订阅、通道、托管、按量等复杂场景
-- 没有标准的退款协议
-- 没有"付一次钱后持续免费访问"的标准 AccessProof
+Current pain points:
+- x402 / MPP only support "one price, paid once" — no subscriptions, channels, escrow, or metered usage
+- No standard refund protocol
+- No standard AccessProof for "pay once, then keep accessing for free"
 
-APP 协议的定位：
+Where the APP protocol fits:
 
 ```
 ┌──────────────────────────────────────────────────┐
 │              APP Payment Protocol                 │
 │                                                    │
-│  5 种业务意图 × 5 种支付凭证 = 统一协议            │
+│  5 payment intents × 5 credentials = one protocol │
 │                                                    │
-│  意图层:  exact │ metered │ channel │ escrow │ sub │
+│  Intent layer:  exact │ metered │ channel │       │
+│                 escrow │ sub                       │
 │           ─────────────────────────────────────    │
-│  凭证层:  EIP-3009 │ Permit2 │ Channel-Voucher   │
-│           │ Permit2-Batch │ SIWx                 │
+│  Credential layer:  EIP-3009 │ Permit2 │          │
+│           Channel-Voucher │ Permit2-Batch │ SIWx  │
 │                                                    │
-│  结算轨道: 链上 ERC-20 ─ Facilitator 路由          │
+│  Settlement rail: on-chain ERC-20 ─ routed via    │
+│                   Facilitator                      │
 └──────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. 核心流程（一张图）
+## 2. Core flow (one diagram)
 
 ```
-Buyer                       Seller                    Facilitator          链上
+Buyer                       Seller                    Facilitator          On-chain
   │                           │                           │                    │
   │── GET /api/data ─────────►│                           │                    │
   │                           │                           │                    │
   │◄── 402 + PaymentOffer ───│                           │                    │
-  │   (意图:exact/$5,         │                           │                    │
-  │    接受:eip3009/permit2)  │                           │                    │
+  │   (intent:exact/$5,       │                           │                    │
+  │    accepts:eip3009/permit2)│                          │                    │
   │                           │                           │                    │
-  │  Buyer 选择支付方式,签名   │                           │                    │
+  │  Buyer picks a payment    │                           │                    │
+  │  method and signs         │                           │                    │
   │                           │                           │                    │
-  │── Mandate + Offer ───────►│── 转发(Offer+Mandate) ──►│                    │
+  │── Mandate + Offer ───────►│── forward(Offer+Mandate)─►│                    │
   │  (X-APP-Mandate header)   │                           │                    │
-  │  (X-APP-Offer header)     │                           │── 验证 offerHash   │
-  │                           │                           │── 执行结算 ────────►│
-  │                           │                           │◄── 确认 ───────────│
+  │  (X-APP-Offer header)     │                           │── verify offerHash │
+  │                           │                           │── settle ──────────►│
+  │                           │                           │◄── confirm ────────│
   │                           │◄── Receipt ──────────────│                    │
-  │◄── 200 + 业务数据 ────────│                           │                    │
+  │◄── 200 + business data ──│                           │                    │
   │   (X-APP-Receipt header)  │                           │                    │
   │                           │                           │                    │
-  │   ... 后续访问（免付费）...│                           │                    │
-  │── GET + AccessProof ─────►│── 验证 ──► 放行           │                    │
-  │◄── 200 + 数据 ───────────│                           │                    │
+  │   ... subsequent access (no further payment) ...      │                    │
+  │── GET + AccessProof ─────►│── verify ──► allow        │                    │
+  │◄── 200 + data ───────────│                           │                    │
 ```
 
-**关键角色：**
+**Key roles:**
 
-| 角色 | 做什么 | 不做什么 |
+| Role | Does | Does not |
 |---|---|---|
-| **Buyer** | 签名授权付款 | 不直接上链（Facilitator 代劳） |
-| **Seller** | 生成报价、转发请求、验证访问 | 不缓存 Offer（Buyer 回传） |
-| **Facilitator** | 验签、上链、收手续费 | 不判断业务交付、不推送 webhook |
+| **Buyer** | Signs payment authorizations | Never touches the chain directly (the Facilitator does) |
+| **Seller** | Generates offers, forwards requests, verifies access | Does not cache Offers (the Buyer echoes them back) |
+| **Facilitator** | Verifies signatures, settles on-chain, charges fees | Does not judge business delivery, does not push webhooks |
 
 ---
 
-## 3. 五种支付意图
+## 3. Five payment intents
 
-### 3.1 Exact — 精确支付
+### 3.1 Exact — exact payment
 
-**场景：** 一次 API 调用，固定价格 $1。
-
-```
-Buyer → 402($1) → 签名 → 链上转 $1 → 200 + 数据
-```
-
-### 3.2 Metered — 计量支付
-
-**场景：** 调 LLM API，不知道会花多少钱。Buyer 签一个上限（ceiling），按实际用量扣。
+**Scenario:** a single API call at a fixed price of $1.
 
 ```
-Buyer → 402(ceiling=$5) → 签名 → Seller 执行(用了$0.45) → 链上扣 $0.45 → 200
+Buyer → 402($1) → sign → transfer $1 on-chain → 200 + data
 ```
 
-### 3.3 Channel — 通道支付
+### 3.2 Metered — metered payment
 
-**场景：** 高频微支付。开一个通道，充 $10 押金。每次请求 Buyer 签一个递增的 voucher。最后 Seller 用最新 voucher 关闭通道结算。
-
-```
-Buyer → 充 $10 开通道 → 每次请求带 voucher(累计$0.01, $0.02, ...) → 最后关通道结算
-```
-
-### 3.4 Escrow — 托管支付
-
-**场景：** Agent A 委托 Agent B 做一项任务，$100 锁到合约。Evaluator 判定通过→全额释放给 B；失败→全额退给 A。
+**Scenario:** calling an LLM API without knowing the final cost. The Buyer signs an upper bound (ceiling); the actual usage is charged.
 
 ```
-Buyer → 锁 $100 → Seller 交付 → Evaluator 通过 → $100 给 Seller
-                                  Evaluator 失败 → $100 退 Buyer
+Buyer → 402(ceiling=$5) → sign → Seller executes (used $0.45) → charge $0.45 on-chain → 200
 ```
 
-### 3.5 Subscription — 订阅支付
+### 3.3 Channel — channel payment
 
-**场景：** 月付 $10 的 Pro API，共 12 期。Buyer 一次签 Permit2 授权，Seller 每月调 Facilitator 扣款。
+**Scenario:** high-frequency micropayments. Open a channel with a $10 deposit. Each request carries a monotonically increasing voucher signed by the Buyer. Finally the Seller closes the channel with the latest voucher to settle.
 
 ```
-Buyer → 签 Permit2(12期×$10) → 创建订阅 → 首期扣 $10
+Buyer → deposit $10, open channel → each request carries a voucher (cumulative $0.01, $0.02, ...) → close channel and settle
+```
+
+### 3.4 Escrow — escrow payment
+
+**Scenario:** Agent A delegates a task to Agent B; $100 is locked in a contract. If the Evaluator approves → the full amount is released to B; if it fails → the full amount is refunded to A.
+
+```
+Buyer → lock $100 → Seller delivers → Evaluator passes → $100 to Seller
+                                      Evaluator fails  → $100 refunded to Buyer
+```
+
+### 3.5 Subscription — subscription payment
+
+**Scenario:** a $10/month Pro API, 12 periods total. The Buyer signs a single Permit2 authorization; the Seller charges via the Facilitator each month.
+
+```
+Buyer → sign Permit2 (12 periods × $10) → create subscription → charge $10 for the first period
 Month 2: Seller → Facilitator → charge $10
 ...
-Month 12: 最后一期 → 订阅完成
+Month 12: final period → subscription complete
 ```
 
 ---
 
-## 4. 结算路径（链上）
+## 4. Settlement path (on-chain)
 
-结算统一走链上 ERC-20。**意图与凭证解耦**——同一个 Offer，Buyer 可用不同的链上凭证授权，Seller 无感。
+All settlement happens on-chain via ERC-20. **Intents and credentials are decoupled** — for the same Offer, the Buyer can authorize with different on-chain credentials, transparently to the Seller.
 
 ```
 PaymentOffer (intent: exact, $5)
   │
-  ├── Buyer 选 eip3009  → transferWithAuthorization → onchain receipt
+  ├── Buyer picks eip3009  → transferWithAuthorization → onchain receipt
   │
-  └── Buyer 选 permit2  → Permit2 transferFrom      → onchain receipt
+  └── Buyer picks permit2  → Permit2 transferFrom      → onchain receipt
 ```
 
-Seller 不需要知道 Buyer 用哪种凭证。
+The Seller never needs to know which credential the Buyer used.
 
-| 维度 | 链上 (ERC-20) |
+| Dimension | On-chain (ERC-20) |
 |---|---|
-| 适用资产 | USDC / USDT / 任何 ERC-20 |
-| 结算速度 | 秒级（链上确认） |
-| 微支付 | ✅ L2 gas 极低 |
-| 需要钱包 | ✅ |
-| 退款 | 链上退 |
+| Supported assets | USDC / USDT / any ERC-20 |
+| Settlement speed | Seconds (on-chain confirmation) |
+| Micropayments | ✅ L2 gas is negligible |
+| Wallet required | ✅ |
+| Refunds | Refunded on-chain |
 
 ---
 
-## 5. 退款
+## 5. Refunds
 
-Seller 主动发起退款（本版本不支持 Buyer 申请退款）。
+Refunds are initiated by the Seller (this version does not support Buyer-requested refunds).
 
-四种退款意图：
+Four refund intents:
 
-| 意图 | 说明 | 示例 |
+| Intent | Description | Example |
 |---|---|---|
-| **full** | 全额退 | 服务完全不可用 |
-| **partial** | 退部分金额 | 服务质量问题，退一半 |
-| **prorated** | 按比例退 | 订阅用了 3 个月退 9 个月的钱 |
-| **compensation** | 补偿（可超额） | Seller 主动多退一些作为赔偿 |
+| **full** | Full refund | Service completely unavailable |
+| **partial** | Partial refund | Quality issue — refund half |
+| **prorated** | Pro-rata refund | Subscription used for 3 months, refund the remaining 9 |
+| **compensation** | Compensation (may exceed the original amount) | Seller voluntarily refunds extra as redress |
 
-退款也走 Facilitator 统一接口：
+Refunds also go through the unified Facilitator interface:
 
 ```
-Seller → POST /offers/{offerId}/refund → Facilitator → 链上退 → RefundReceipt
+Seller → POST /offers/{offerId}/refund → Facilitator → refund on-chain → RefundReceipt
 ```
 
 ---
 
-## 6. 付完钱后怎么访问（AccessProof）
+## 6. Accessing after payment (AccessProof)
 
-付款成功后，Buyer 后续请求不用再付钱，用 **AccessProof** 证明"我付过了"。
+After a successful payment, subsequent Buyer requests do not pay again — an **AccessProof** demonstrates "I already paid."
 
-三种方式：
+Three mechanisms:
 
-| 方式 | 原理 | 适用场景 |
+| Mechanism | How it works | Applies to |
 |---|---|---|
-| **subscription-id** | Buyer 签名 + Seller 查链上订阅状态 | 订阅 |
-| **channel-id** | Buyer 签 voucher + Seller 验签 | 通道 |
-| **siwx** | Buyer 签 CAIP-122 消息 + Seller 查本地 DB | 单次/计量/托管 |
+| **subscription-id** | Buyer signature + Seller checks on-chain subscription state | Subscription |
+| **channel-id** | Buyer signs a voucher + Seller verifies the signature | Channel |
+| **siwx** | Buyer signs a CAIP-122 message + Seller checks its local DB | Exact / metered / escrow |
 
-关键：**AccessProof 由 Buyer 钱包签名生成，不经过 Facilitator。**
+Key point: **AccessProofs are generated by the Buyer's wallet signature and never pass through the Facilitator.**
 
 ```
-Buyer 每次请求:
+Buyer, on each request:
   X-APP-Access: base64({ kind: "siwx", proof: { message, signature } })
 
-Seller 验证:
-  1. ecrecover → 得到 Buyer 地址
-  2. 查本地/链上 → 确认付过
-  3. 放行
+Seller verification:
+  1. ecrecover → recover the Buyer address
+  2. check local DB / on-chain → confirm payment
+  3. allow
 ```
 
 ---
 
-## 7. Facilitator API（统一入口）
+## 7. Facilitator API (single entry point)
 
-所有操作走 offerId 一个键。
-
-```
-POST /api/v1/pay/settle                          ← 通用结算（Seller 提交 Offer + Mandate）
-
-GET  /api/v1/pay/offers/{offerId}                ← 查状态
-POST /api/v1/pay/offers/{offerId}/charge         ← 订阅周期扣款
-POST /api/v1/pay/offers/{offerId}/cancel         ← 取消（订阅/通道/托管）
-POST /api/v1/pay/offers/{offerId}/close          ← 关通道
-POST /api/v1/pay/offers/{offerId}/release        ← 释放托管
-POST /api/v1/pay/offers/{offerId}/refund         ← 退款
-GET  /api/v1/pay/offers/{offerId}/charges        ← 扣款历史
-GET  /api/v1/pay/offers/{offerId}/refunds        ← 退款历史
-```
-
-settle 接口根据 `offer.intent.kind` 内部路由：
+Every operation is keyed by a single offerId.
 
 ```
-Facilitator 收到 (offer, mandate):
-  1. 验证 keccak256(offer) == mandate.offerRef.offerHash
-  2. 读 offer.intent.kind → exact / metered / channel / escrow / subscription
-  3. 读 mandate.credential.kind → eip3009 / permit2 / ...
-  4. (intent, credential) 组合路由到对应 handler
-  5. 执行结算（链上）
-  6. 返回 receipt
+POST /api/v1/pay/settle                          ← generic settlement (Seller submits Offer + Mandate)
+
+GET  /api/v1/pay/offers/{offerId}                ← query status
+POST /api/v1/pay/offers/{offerId}/charge         ← subscription period charge
+POST /api/v1/pay/offers/{offerId}/cancel         ← cancel (subscription/channel/escrow)
+POST /api/v1/pay/offers/{offerId}/close          ← close channel
+POST /api/v1/pay/offers/{offerId}/release        ← release escrow
+POST /api/v1/pay/offers/{offerId}/refund         ← refund
+GET  /api/v1/pay/offers/{offerId}/charges        ← charge history
+GET  /api/v1/pay/offers/{offerId}/refunds        ← refund history
+```
+
+The settle endpoint routes internally on `offer.intent.kind`:
+
+```
+Facilitator receives (offer, mandate):
+  1. verify keccak256(offer) == mandate.offerRef.offerHash
+  2. read offer.intent.kind → exact / metered / channel / escrow / subscription
+  3. read mandate.credential.kind → eip3009 / permit2 / ...
+  4. route the (intent, credential) pair to the matching handler
+  5. execute settlement (on-chain)
+  6. return receipt
 ```
 
 ---
 
-## 8. 与 x402 / MPP 的核心差异
+## 8. Key differences vs. x402 / MPP
 
-| 维度 | APP/1 (本协议) | x402 V2 | MPP |
+| Dimension | APP/1 (this protocol) | x402 V2 | MPP |
 |---|---|---|---|
-| 支付意图 | 5 种 tagged union | 扁平 scheme 字段 | 扁平 scheme 字段 |
-| 退款 | ✅ 协议级原语 | ❌ 无 | ❌ 无 |
-| 持续访问 | ✅ AccessProof 3 种 | ❌ 仅 bearer token | ❌ session-based |
-| 订阅 | ✅ SubscriptionIntent | ❌ 无 | ❌ 无 |
-| 通道/微支付 | ✅ ChannelIntent | ❌ 无 | ⚠️ 基础 |
-| 托管 | ✅ EscrowIntent | ❌ 无 | ❌ 无 |
-| 意图-凭证解耦 | ✅ 独立 tagged union | ❌ 耦合 | ❌ 耦合 |
-| Seller 无状态 | ✅ Buyer 回传 Offer | ⚠️ 需缓存 | ⚠️ 需缓存 |
-| 统一业务 ID | ✅ offerId 唯一键 | ❌ txHash + nonce | ❌ 无 |
+| Payment intents | 5-way tagged union | Flat scheme field | Flat scheme field |
+| Refunds | ✅ Protocol-level primitive | ❌ None | ❌ None |
+| Persistent access | ✅ 3 AccessProof mechanisms | ❌ Bearer token only | ❌ Session-based |
+| Subscriptions | ✅ SubscriptionIntent | ❌ None | ❌ None |
+| Channels / micropayments | ✅ ChannelIntent | ❌ None | ⚠️ Basic |
+| Escrow | ✅ EscrowIntent | ❌ None | ❌ None |
+| Intent–credential decoupling | ✅ Independent tagged unions | ❌ Coupled | ❌ Coupled |
+| Stateless Seller | ✅ Buyer echoes the Offer | ⚠️ Must cache | ⚠️ Must cache |
+| Unified business ID | ✅ offerId as the single key | ❌ txHash + nonce | ❌ None |
 
 ---
 
-## 9. 协议对象一览
+## 9. Protocol objects at a glance
 
 ```
-PaymentOffer       Seller 生成的报价（含 intent + signingHint）
-PaymentMandate     Buyer 签名的支付授权（含 credential）
-PaymentReceipt     Facilitator 返回的结算结果
-AccessProof        Buyer 构造的访问证明（付完后免付访问）
-PaymentRefund      Seller 发起的退款授权
-RefundReceipt      退款执行结果
+PaymentOffer       Offer generated by the Seller (contains intent + signingHint)
+PaymentMandate     Payment authorization signed by the Buyer (contains credential)
+PaymentReceipt     Settlement result returned by the Facilitator
+AccessProof        Access proof constructed by the Buyer (free access after payment)
+PaymentRefund      Refund authorization initiated by the Seller
+RefundReceipt      Refund execution result
 ```
 
-全部用 **offerId** 关联：
+All linked by **offerId**:
 
 ```
-offerId (Seller 生成) ────────────────────────────
+offerId (generated by Seller) ────────────────────
   │                                                │
   ├── PaymentOffer.offerId                         │
   ├── PaymentMandate.offerRef.offerId              │
@@ -258,49 +261,48 @@ offerId (Seller 生成) ──────────────────�
   ├── PaymentRefund.offerId                        │
   └── RefundReceipt.offerId                        │
                                                    │
-  Facilitator 所有 API: /offers/{offerId}/...  ────┘
+  All Facilitator APIs: /offers/{offerId}/...  ────┘
 ```
 
 ---
 
-## 10. HTTP Header 速查
+## 10. HTTP header quick reference
 
-| Header | 方向 | 内容 |
+| Header | Direction | Content |
 |---|---|---|
-| `X-APP-Offer` | Buyer → Seller | Buyer 回传 Seller 原始 Offer (base64) |
-| `X-APP-Mandate` | Buyer → Seller | Buyer 签名授权 (base64) |
-| `X-APP-Receipt` | Seller → Buyer | 结算结果 (base64) |
-| `X-APP-Access` | Buyer → Seller | 访问证明 (base64) |
+| `X-APP-Offer` | Buyer → Seller | Buyer echoes the Seller's original Offer (base64) |
+| `X-APP-Mandate` | Buyer → Seller | Buyer-signed authorization (base64) |
+| `X-APP-Receipt` | Seller → Buyer | Settlement result (base64) |
+| `X-APP-Access` | Buyer → Seller | Access proof (base64) |
 
-Seller 不缓存 Offer。Buyer 回传 Offer + Mandate，Seller 直接转发给 Facilitator。
-
----
-
-## 11. 快速接入指南
-
-### Seller（收款方）5 步接入
-
-```
-1. 在 Facilitator 注册，获得 API Key
-2. 在 HTTP middleware 中：
-   - 无 X-APP-Mandate → 生成 PaymentOffer → 返回 402
-   - 有 X-APP-Mandate → 从 X-APP-Offer 解码 Offer → 调 Facilitator /settle
-3. 结算成功 → 放行业务逻辑 → 200 + X-APP-Receipt
-4. 后续请求验证 X-APP-Access (AccessProof)
-5. 需要退款时调 /offers/{offerId}/refund
-```
-
-### Buyer（付款方）5 步接入
-
-```
-1. 收到 402 + PaymentOffer
-2. 读取 offer.intent.kind 和 offer.signingHint
-3. 选择凭证类型 (eip3009 / permit2 / ...)，用钱包签名
-4. 构造 PaymentMandate → 连同原始 Offer → 重新请求
-5. 收到 200 + Receipt → 后续用 AccessProof 免付访问
-```
+The Seller does not cache Offers. The Buyer echoes back Offer + Mandate, and the Seller forwards them directly to the Facilitator.
 
 ---
 
-> **完整规范**：详细的 TypeScript 接口定义、安全模型、EIP-712 签名规范等，
-> 请参阅 [App_Payment_Protocol_Intent_Model.md](./App_Payment_Protocol_Intent_Model.md)（2595 行）。
+## 11. Quick integration guide
+
+### Seller (payee) in 5 steps
+
+```
+1. Register with a Facilitator and obtain an API Key
+2. In the HTTP middleware:
+   - No X-APP-Mandate → generate a PaymentOffer → return 402
+   - X-APP-Mandate present → decode the Offer from X-APP-Offer → call Facilitator /settle
+3. On successful settlement → run business logic → 200 + X-APP-Receipt
+4. Verify X-APP-Access (AccessProof) on subsequent requests
+5. To refund, call /offers/{offerId}/refund
+```
+
+### Buyer (payer) in 5 steps
+
+```
+1. Receive 402 + PaymentOffer
+2. Read offer.intent.kind and offer.signingHint
+3. Pick a credential type (eip3009 / permit2 / ...) and sign with the wallet
+4. Build a PaymentMandate → retry the request with the original Offer attached
+5. Receive 200 + Receipt → use an AccessProof for free subsequent access
+```
+
+---
+
+> **Full specification**: for the complete TypeScript interface definitions, security model, and EIP-712 signing rules, see [APP-1-intent-model.md](./APP-1-intent-model.md).

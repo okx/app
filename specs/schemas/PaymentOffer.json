@@ -27,8 +27,7 @@
     "facilitator": { "$ref": "#/$defs/FacilitatorRef" },
     "validBefore": { "type": "string", "format": "date-time", "description": "Offer expiry (ISO 8601)." },
     "resource": { "$ref": "#/$defs/ResourceDesc" },
-    "signingHint": { "$ref": "#/$defs/SigningHint" },
-    "signature": { "type": "string", "pattern": "^0x[0-9a-fA-F]+$", "description": "Optional Seller signature over the Offer (anti-tamper)." }
+    "signingHint": { "$ref": "#/$defs/SigningHint" }
   },
   "$defs": {
     "CredentialKind": { "enum": ["eip3009", "permit2", "permit2-batch", "channel-voucher", "siwx"] },
