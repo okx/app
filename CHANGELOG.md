@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Protocol (APP/1 draft)
+- **Removed** the optional Seller signature on `PaymentOffer` — Buyer-side tampering is prevented by the `offerHash` binding, Seller-side config validation of the returned Offer, and credential-level payee/amount locks; Offer authenticity for the Buyer relies on transport security (HTTPS)
+- **Removed** the optional Buyer `mandateSignature` on `PaymentMandate` — the wallet signature inside `credential` is the sole authorization; the `MandateBinding` witness (or EIP-3009 nonce derivation from `offerHash`) is now **mandatory**
 - Initial draft of the 5-intent model (exact / metered / channel / escrow / subscription)
 - Initial draft of 5-credential model (eip3009 / permit2 / permit2-batch / channel-voucher / siwx)
 - Refund protocol (4 refund intents × 2 refund credentials)

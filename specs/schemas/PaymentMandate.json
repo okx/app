@@ -20,8 +20,7 @@
         { "$ref": "credentials/SiwxCredential.json" }
       ]
     },
-    "signedAt": { "type": "string", "format": "date-time", "description": "Mandate signing time (ISO 8601)." },
-    "mandateSignature": { "type": "string", "pattern": "^0x[0-9a-fA-F]+$", "description": "Buyer signature over the whole Mandate (includes the offerHash binding)." }
+    "signedAt": { "type": "string", "format": "date-time", "description": "Mandate signing time (ISO 8601)." }
   },
   "$defs": {
     "OfferRef": {

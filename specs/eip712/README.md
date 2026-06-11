@@ -29,9 +29,9 @@ Each `.json` file follows the [EIP-712 typed structured data](https://eips.ether
 {
   "types": {
     "EIP712Domain": [...],
-    "PaymentOffer": [...]
+    "MandateBinding": [...]
   },
-  "primaryType": "PaymentOffer",
+  "primaryType": "MandateBinding",
   "domain": { "name": "APP", "version": "1", "chainId": "...", "verifyingContract": "..." },
   "message": { ... }
 }
@@ -52,6 +52,6 @@ Off-chain credentials that don't bind to a contract (e.g. SIWx) use a degenerate
 
 ## Open items (not yet specified by APP/1)
 
-- **EIP-3009 binding** — §9.2 states `MandateBinding` is encoded as a witness in the EIP-3009 signature, but `TransferWithAuthorization` has no native witness field. The binding mechanism for the eip3009 path is undefined (see `credentials/eip3009.json`).
+- **EIP-3009 binding** — `TransferWithAuthorization` has no native witness field. Spec §9.2 therefore requires the eip3009 path to derive the authorization `nonce` from `offerHash` (e.g. `nonce = keccak256(offerHash ‖ salt)`), with the Facilitator verifying the derivation before settlement. The exact derivation formula (salt sourcing, encoding) still needs to be pinned down (see `credentials/eip3009.json`).
 - **Escrow release** — the evaluator's release authorization (§7 `evaluatorSignature`) has no defined EIP-712 struct (see `escrow.json`).
 - **Canonicalization** — `offerHash = keccak256(canonical(offer))` and `termsHash = keccak256(canonicalJSON(subscriptionIntent))` depend on a JSON canonicalization scheme the spec does not define. The byte-identical cross-language requirement above cannot be met until this is pinned down (recommend RFC 8785 JCS, or hashing the EIP-712 `structHash` rather than JSON).

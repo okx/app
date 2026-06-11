@@ -52,4 +52,4 @@ Out of scope (interesting but not security):
 
 ## Threat model
 
-The full threat model is documented in [`specs/APP-1-intent-model.md`](./specs/APP-1-intent-model.md) section 9 ("安全模型" / Security Model). Reviewers and reporters should reference it when classifying the severity of a finding.
+The full threat model is documented in [`specs/APP-1-intent-model.md`](./specs/APP-1-intent-model.md) section 9 (Security Model). Reviewers and reporters should reference it when classifying the severity of a finding.
