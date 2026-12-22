@@ -1,0 +1,20 @@
+[package]
+name = "app-facilitator"
+description = "Typed HTTP client for the APP/1 Facilitator (10 endpoints, AK auth)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+app-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+reqwest.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+base64.workspace = true
+chrono.workspace = true
+log.workspace = true

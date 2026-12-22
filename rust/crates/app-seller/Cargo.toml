@@ -1,0 +1,42 @@
+[package]
+name = "app-seller"
+description = "Seller orchestration: Seller<F>, IntentMethod dispatch, two-tier gate, lifecycle hooks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# `signer` pulls in alloy (ecrecover) for APP-Access proof verification
+# (`access::verify_access_proof` / `Seller::gate_access`). Charge/upto/subscription
+# settle don't need it; only serving subscriber content (proof check) does.
+signer = ["dep:alloy", "dep:base64"]
+
+[dependencies]
+app-protocol.workspace = true
+app-facilitator.workspace = true
+app-signer.workspace = true
+app-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+sha2.workspace = true
+hex.workspace = true
+alloy-primitives = { version = "1", default-features = false }
+async-trait.workspace = true
+chrono.workspace = true
+log.workspace = true
+# `time` for the settle-status poll backoff (sleep between GET /offer attempts).
+tokio = { workspace = true, features = ["time"] }
+
+# Optional (feature = "signer"): ecrecover for APP-Access proof verification.
+# Same feature set as app-examples to keep the internal alloy versions coherent.
+alloy = { version = "1", optional = true, default-features = false, features = [
+    "dyn-abi",
+    "eip712",
+    "signer-local",
+] }
+base64 = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
