@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.okx</groupId><artifactId>app-java-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+  <artifactId>app-crypto</artifactId>
+  <dependencies>
+    <dependency><groupId>com.okx</groupId><artifactId>app-model</artifactId></dependency>
+    <dependency><groupId>com.okx</groupId><artifactId>app-core</artifactId></dependency>
+    <dependency>
+      <groupId>org.web3j</groupId><artifactId>core</artifactId>
+      <exclusions>
+        <!-- Spring Boot uses spring-jcl; web3j's optional AWS HTTP path pulls the legacy bridge. -->
+        <exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope></dependency>
+  </dependencies>
+</project>

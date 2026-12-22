@@ -14,6 +14,10 @@ build/
 *.out
 coverage.txt
 
+# Java / Maven
+java/**/target/
+java/.flattened-pom.xml
+
 # Rust
 target/
 Cargo.lock.bak

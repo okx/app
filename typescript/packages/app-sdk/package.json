@@ -1,0 +1,32 @@
+{
+  "name": "@okxweb3/app-sdk",
+  "version": "0.1.0-beta.0",
+  "description": "APP/1 payment protocol SDK (independent, backend-Facilitator aligned)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "appProtocolSpec": "app/1",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./core": { "types": "./dist/core/index.d.ts", "import": "./dist/core/index.js" },
+    "./schemas": { "types": "./dist/schemas/index.d.ts", "import": "./dist/schemas/index.js" },
+    "./sa": { "types": "./dist/sa/index.d.ts", "import": "./dist/sa/index.js" },
+    "./server": { "types": "./dist/server/index.d.ts", "import": "./dist/server/index.js" },
+    "./intents": { "types": "./dist/intents/index.d.ts", "import": "./dist/intents/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "viem": "^2.39.3",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.4.0"
+  }
+}
