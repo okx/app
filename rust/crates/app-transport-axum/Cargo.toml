@@ -1,0 +1,20 @@
+[package]
+name = "app-transport-axum"
+description = "Axum transport adapter for the APP/1 Seller SDK (header parse / 402 / receipt)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+app-protocol.workspace = true
+app-facilitator.workspace = true
+app-seller.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+axum.workspace = true
+
+[dev-dependencies]
+app-store.workspace = true
+async-trait.workspace = true
+tokio.workspace = true

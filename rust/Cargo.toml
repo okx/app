@@ -1,14 +1,22 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/app-types",
-    "crates/app-core",
-    "crates/app-buyer",
+    "crates/app-protocol",
+    "crates/app-facilitator",
+    "crates/app-signer",
+    "crates/app-store",
     "crates/app-seller",
-    "crates/app-facilitator-client",
-    "crates/app-axum",
-    "crates/app-actix",
+    "crates/app-transport-axum",
+    "crates/app-examples",
 ]
+
+# Layered according to the Seller SDK design document (Ay9c), with crates added bottom-up:
+#   app-protocol       protocol/(core+intents+payload) + error — pure types, encoding, and HMAC IDs
+#   app-facilitator    facilitator/ — FacilitatorClient (10 HTTP endpoints)
+#   app-signer         signer/ — SellerSigner + refund/session-payee EIP-712 typed data
+#   app-store          store/ — OfferStore<D> + OfferEnvelope<D>
+#   app-seller         seller/ — Seller<F> + IntentMethod + composition + hooks
+#   app-transport-axum transport/ — axum / tower adapter
 
 [workspace.package]
 version = "0.0.0"
@@ -18,11 +26,26 @@ repository = "https://github.com/app-protocol/app"
 rust-version = "1.78"
 
 [workspace.dependencies]
-# Populated as crates are implemented. Pinning shared dependency versions
-# here prevents diamond conflicts across the workspace.
+app-protocol    = { path = "crates/app-protocol" }
+app-facilitator = { path = "crates/app-facilitator" }
+app-signer      = { path = "crates/app-signer" }
+app-store       = { path = "crates/app-store" }
+app-seller      = { path = "crates/app-seller" }
+
 serde         = { version = "1", features = ["derive"] }
 serde_json    = "1"
+url           = "2"
+serde_jcs     = "0.1"        # RFC 8785 JCS canonicalization (must match Buyer)
 thiserror     = "1"
+log           = "0.4"        # facilitator request/response debug logging
 hex           = "0.4"
-sha3          = "0.10"        # for keccak256
-k256          = "0.13"        # for secp256k1
+base64        = "0.22"
+hmac          = "0.12"
+sha2          = "0.10"
+sha3          = "0.10"        # keccak256 (signer)
+k256          = "0.13"        # secp256k1 (signer)
+async-trait   = "0.1"
+reqwest       = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio         = { version = "1", features = ["rt", "macros"] }
+axum          = "0.7"
+chrono        = { version = "0.4", default-features = false, features = ["clock"] }  # AK timestamp

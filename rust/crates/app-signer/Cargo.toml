@@ -1,0 +1,14 @@
+[package]
+name = "app-signer"
+description = "Seller-side EIP-712 typed-data builders (refund / session-payee) + SellerSigner trait."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+hex.workspace = true

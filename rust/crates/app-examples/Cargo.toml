@@ -1,0 +1,65 @@
+[package]
+name = "app-examples"
+description = "Example seller servers using the APP/1 Rust Seller SDK (one per intent)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# `signer` pulls in alloy for the payee EIP-712 signer (session voucher settle /
+# close, refund). charge / upto / subscription examples don't need it.
+signer = ["dep:alloy", "app-seller/signer"]
+
+[dependencies]
+app-protocol.workspace = true
+app-facilitator.workspace = true
+app-signer.workspace = true
+app-store.workspace = true
+app-seller.workspace = true
+app-transport-axum = { path = "../app-transport-axum" }
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+hex.workspace = true
+base64.workspace = true
+chrono.workspace = true
+axum = { version = "0.7", features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
+uuid = { version = "1", features = ["v4"] }
+log.workspace = true   # scheduler + SDK log output
+env_logger = "0.11"    # prints the SDK's `log` debug output (RUST_LOG=debug)
+
+# Optional (feature = "signer"): local-key EIP-712 signer for session/refund.
+# Meta-crate keeps the internal alloy versions coherent (avoids winnow splits).
+alloy = { version = "1", optional = true, default-features = false, features = [
+    "dyn-abi",
+    "eip712",
+    "signer-local",
+] }
+
+[[example]]
+name = "charge_server"
+path = "src/charge_server.rs"
+
+[[example]]
+name = "upto_server"
+path = "src/upto_server.rs"
+
+[[example]]
+name = "subscription_server"
+path = "src/subscription_server.rs"
+# APP-Access verification needs alloy ecrecover — require the feature so the
+# server can't be started with verification silently disabled (→ every content
+# GET 403s). `cargo run --example subscription_server` without it errors clearly.
+required-features = ["signer"]
+
+[[example]]
+name = "session_server"
+path = "src/session_server.rs"
+required-features = ["signer"]
+
+[[example]]
+name = "dump_capabilities"
+path = "src/dump_capabilities.rs"
