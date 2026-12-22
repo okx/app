@@ -26,7 +26,12 @@ Examples of unacceptable behavior include:
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers at `conduct@app-protocol.org` *(placeholder)*. All complaints will be reviewed and investigated promptly and fairly.
+A dedicated private conduct-reporting contact has not yet been designated for this source beta.
+Do not post personal details or complaint evidence in public issues. Ask maintainers to establish
+a private channel using a non-sensitive message, or use the host's private reporting mechanism
+only if it is actually enabled. Public-hosting maintainers must publish a real contact; no
+placeholder email or response-time promise is a monitored service. Security issues follow
+[SECURITY.md](SECURITY.md).
 
 All project maintainers are obligated to respect the privacy and security of the reporter of any incident.
 

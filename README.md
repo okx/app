@@ -1,117 +1,94 @@
-# APP — App Payment Protocol
+# APP Seller SDK — TypeScript and Java
 
-> One line: **Let AI Agents and HTTP services settle payments automatically with on-chain stablecoins — through one unified protocol.**
+Seller-side EVM payment libraries for fixed-price APIs, capped usage, channels and subscriptions.
+This is an **Apache-2.0 source-only beta**: not a production deployment, Buyer wallet,
+formal npm/Maven GA release, or full APP draft conformance certification.
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![Spec Status](https://img.shields.io/badge/spec-draft-orange.svg)](./specs/APP-1-intent-model.md)
-[![Version](https://img.shields.io/badge/version-1.0.0--draft-lightgrey.svg)](./CHANGELOG.md)
+## Implemented scope
 
----
+| Flow | TypeScript | Java | Contract |
+|---|---|---|---|
+| Charge / exact | `app.charge` | `ExactIntentHandler` | Verify, settle the configured exact price, then deliver |
+| Upto / metered | `app.upto` | `MeteredIntentHandler` | Verify, measure, settle within the signed ceiling |
+| Session / channel | `app.session` | `ChannelIntentHandler` | Open, top-up, vouchers/resource debit, settle/close, read-only recovery |
+| Subscription | `app.subscription` | `SubscriptionIntentHandler` / Seller lifecycle API | Create, paid-period access, trusted Seller renewal, cancel |
+| Refund | `app.refund` | `OkxFacilitatorGateway.refund` | Seller-authorized refund bound to an original payment |
 
-## What is APP?
+These libraries and offline regression tests are implemented. Amounts are integer atomic-unit
+strings, not floats. Quote TTL defaults to **30,000 seconds**, independently of signed Permit/Terms
+deadlines and subscription billing periods. Chain/token/credential combinations depend on
+the selected Facilitator capabilities and contracts.
 
-APP (App Payment Protocol) is an open standard that lets a **Buyer** (often an AI Agent) pay a **Seller** (an HTTP service or another Agent) with on-chain ERC-20 transfers (USDC / USDT / any token) — through a single unified HTTP flow built on the long-dormant `402 Payment Required` status code.
+```text
+Buyer / Agent Wallet
+  -> Seller challenge (402)
+  -> original challenge + Buyer credential
+  -> SDK: parse / authenticate quote / bind current route and economics
+  -> verify -> settle -> retain original operation identity and Receipt
+                         +-- success -> protected resource
+                         +-- pending -> read-only recovery of the SAME operation
+                         +-- failed / unknown -> no protected content or blind resubmit
 
-```
-┌──────────────────────────────────────────────────┐
-│              APP Payment Protocol                 │
-│                                                    │
-│  5 intents × 5 credentials = unified protocol     │
-│                                                    │
-│  Intents:     exact │ metered │ channel │ escrow │ subscription
-│  Credentials: EIP-3009 │ Permit2 │ Channel-Voucher │ Permit2-Batch │ SIWx
-│  Rails:       on-chain ERC-20 ─ Facilitator routes
-└──────────────────────────────────────────────────┘
-```
-
-Read the [protocol overview](./specs/APP-1-overview.md) for the full picture, or jump to the [normative spec](./specs/APP-1-intent-model.md).
-
-## Why APP?
-
-APP exists to make M2M and A2A payment a first-class concept on the web, with one wire format covering:
-
-- **Five payment intents, all first-class** — `exact`, `metered`, `channel`, `escrow`, and `subscription` are tagged unions with their own field sets. Pick the shape that matches the business; don't shoehorn everything into "pay $X."
-- **Credential-agnostic settlement** — the same `PaymentOffer` can be authorized with EIP-3009, Permit2, or a channel voucher; the Seller doesn't need to know which. Intent (what) and credential (how) are independent tagged unions.
-- **Refunds as a protocol primitive** — four refund intents (`full` / `partial` / `prorated` / `compensation`), executed through the same Facilitator that took payment, keyed by the same `offerId`.
-- **Continued access after payment** — `AccessProof` lets a paid Buyer keep using the resource without re-paying. Three proof modes (`siwx` / `channel-id` / `subscription-id`) cover one-shot, channel, and subscription scenarios respectively.
-- **Stateless Sellers** — the Buyer echoes the original Offer back with the signed Mandate, so the Seller never has to cache pending offers.
-- **One `offerId` across the lifecycle** — settle, charge cycles, refunds, cancellations, and access proofs all key on the same identifier. No more hunting through transaction hashes to reconcile.
-
-## The 5 Payment Intents
-
-| Intent | Use case | Example |
-|---|---|---|
-| **Exact** | Fixed-price one-shot call | "Pay $1 to call this API" |
-| **Metered** | Pay by usage, sign a ceiling | "Up to $5 for an LLM call, pay actual" |
-| **Channel** | High-frequency micropayments | "Open a $10 channel, sign vouchers per call" |
-| **Escrow** | Delegated task, evaluator-gated | "Lock $100, release on Evaluator approval" |
-| **Subscription** | Recurring charges | "Pay $10/mo for 12 months via Permit2" |
-
-## Repository layout
-
-```
-.
-├── specs/                  Normative protocol specifications
-│   ├── APP-1-overview.md       Protocol overview (start here)
-│   ├── APP-1-intent-model.md   The normative spec (v1.0.0-draft)
-│   ├── schemas/                JSON Schemas / OpenAPI
-│   ├── eip712/                 EIP-712 typed-data definitions
-│   └── test-vectors/           Cross-implementation golden vectors
-│
-├── docs/                   Non-normative documentation
-│   ├── getting-started/        Quickstarts for Seller / Buyer / Facilitator
-│   ├── concepts/               Deep dives (intents, credentials, AccessProof, security)
-│   ├── integrations/           Framework guides (Express / Gin / Axum / MCP)
-│   └── governance/             Versioning policy, RFC process
-│
-├── typescript/             TypeScript packages (pnpm workspace)
-│   └── packages/               @app-protocol/{types,core,buyer,seller,...}
-│
-├── go/                     Go modules (go.work)
-│
-├── rust/                   Rust crates (Cargo workspace)
-│
-├── contracts/              On-chain reference contracts (Channel / Escrow / Subscription)
-│
-├── facilitator/            Reference Facilitator implementation
-│
-├── examples/               End-to-end runnable examples per intent
-│
-└── scripts/                Cross-cutting build / test-vector tooling
+APP-Access -> signature -> authoritative entitlement -> current Seller + product policy
+                                                    -> currently paid period -> resource
 ```
 
-## Quick start
+Charge and metered are **prepaid**. If settlement succeeds but the business handler later fails,
+payment is not automatically reversed/refunded. Applications own order recovery and explicit
+Seller refunds. A valid quote or Receipt cannot authorize another payer, route or operation.
 
-The protocol is currently in **draft**; SDK packages are scaffolded but not yet implemented. To get involved today:
+## Protocol profile
 
-1. **Read the [Overview](./specs/APP-1-overview.md)** — 15-minute introduction.
-2. **Read the [Intent Model spec](./specs/APP-1-intent-model.md)** — the normative reference.
-3. **Open an issue or RFC** — see [CONTRIBUTING.md](./CONTRIBUTING.md).
+The implemented HTTP exchange is `WWW-Authenticate: Payment`, `Authorization: Payment`,
+`Payment-Receipt`, and `APP-Access`. Wire intents are `charge`, `upto`, `session`, `subscription`;
+Java domain names include `exact`, `metered`, `channel`. The authenticated Facilitator adapter
+uses `/api/v6/pay/app/v1`.
 
-## Versioning
+See the [implemented Seller wire reference](specs/README.md) for message shapes,
+supported actions and the source of the signing definitions. This source edition
+does not ship the broader APP draft, escrow/card, or full draft conformance.
+Java retains deprecated `X-APP-*` migration support; new integrations use the
+canonical Payment headers. Never rewrite signed payloads to fit a different profile.
 
-This repository contains version **APP/1** of the protocol. Breaking changes will produce **APP/2** — APP/1 implementations are not expected to remain wire-compatible across major versions. See [`docs/governance/versioning.md`](./docs/governance/versioning.md).
+## Build and test from source
 
-## Status
+Use maintained Node.js 22 / pnpm 9.0.0 and Java 17+ / Maven 3.8+.
+Node 20 is tested for backward compatibility only, not a recommended runtime.
+The offline crypto tests also need an `openssl` executable for test-only ephemeral keys.
 
-| Component | Status |
-|---|---|
-| Protocol spec (APP/1) | 🟡 draft — feedback wanted |
-| JSON Schemas | ⚪ planned |
-| EIP-712 type definitions | ⚪ planned |
-| Test vectors | ⚪ planned |
-| TypeScript SDK | ⚪ scaffolded |
-| Go SDK | ⚪ scaffolded |
-| Rust SDK | ⚪ scaffolded |
-| Reference Facilitator | ⚪ scaffolded |
-| Reference contracts | ⚪ scaffolded |
+```bash
+# Repository root. No .env.local, wallet credentials or real payment is needed.
+npm exec --yes --package=pnpm@9.0.0 -- bash scripts/ci-typescript.sh
+mvn -B -f java/pom.xml verify
+```
 
-## Contributing
+The TS verification script installs frozen lockfiles, checks production advisories, typechecks/builds the SDK,
+and runs SDK tests. Java verifies its full SDK reactor. Failures propagate without
+placeholder success or `|| true`. The GitHub workflow defines Node 20/22 and Java 17/21;
+the GitLab SDK job definitions use Node 22 and Java 17. Confirm the jobs that actually ran
+for the commit rather than inferring SDK verification from a pipeline badge.
+Crypto/wire regressions live in the language test suites; there is no independent
+golden-vector runner in this edition. Verification is available to contributors;
+no build output is part of this source release.
 
-We welcome implementations, security review, and protocol feedback. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
+## Integration and safe defaults
 
-## License
+- [Seller quickstart](docs/getting-started/seller-quickstart.md)
+- [TypeScript integration and Access](typescript/README.md)
+- [Java integration and Access](java/README.md)
+- [Security and operating boundaries](SECURITY.md)
 
-Apache License 2.0 — see [LICENSE](./LICENSE).
+Keep Seller credentials/signing keys in the server environment or a managed signer, never in
+public code or Buyer requests. Production users supply durable atomic stores, stable/rotatable
+challenge keys and authenticated management endpoints. Default in-memory state is for development.
+Accepted pending operations are recovered read-only; a completely unknown first submission does
+not permit a new signature/POST. This beta does not guarantee distributed exactly-once execution.
 
-The Apache 2.0 license is used to provide an explicit patent grant, which is important for an interoperable payment protocol.
+Renewal is trusted Seller-only: do not register a Buyer HTTP `CHARGE` route.
+Plan-change combinations and buyer-wide automated reconciliation/scheduling are
+outside this beta's verified support profile. This edition contains no standalone
+Demo application, other language SDKs, contract implementations or Facilitator service.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE).
+Source availability does not imply a production service, security SLA, complete broadcast audit,
+or validation of every edge/concurrency/restart scenario.

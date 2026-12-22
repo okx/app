@@ -1,99 +1,59 @@
-# Contributing to APP
+# Contributing to the APP Seller SDK
 
-Thanks for your interest in App Payment Protocol. This document explains how to propose protocol changes, contribute code, and report issues.
+This source beta implements the TypeScript and Java Seller libraries described in the
+[root profile](README.md#protocol-profile). The public source edition does not include
+the broader protocol drafts or other language scaffolds.
 
-## Scope of contribution
+## Changes and review
 
-This repository contains four kinds of work, each with a different review bar:
+- TS Seller library: `typescript/`.
+- Java Seller libraries and Jakarta transport: `java/`.
+- Actual CI/tooling: `scripts/`, `.github/workflows/ci.yml` and `.gitlab-ci.yml`.
+- Implemented integration reference: `specs/README.md`; keep it aligned with the code.
+- Public integration documents must describe the current API, not planned package names.
 
-| Area | Where | Review bar |
-|---|---|---|
-| **Protocol spec** (normative) | `specs/` | RFC + 2 maintainer approvals + 1 implementer who has read it end-to-end |
-| **Reference implementation code** | `typescript/` `go/` `rust/` `contracts/` `facilitator/` | 1 maintainer approval, must pass CI |
-| **Documentation** | `docs/` | 1 maintainer approval |
-| **Examples** | `examples/` | 1 maintainer approval |
+Open a pull/merge request with the behavior before/after, affected entry points and tests.
+A maintainer must review code changes. The hosting owner must assign real reviewers and
+configure required checks; repository files do not prove that these controls are enabled.
+No specific account/team or number of approvals is promised before hosting is configured.
 
-The spec is intentionally harder to change than the code. Code can iterate; wire-format changes break every existing implementation.
+Use stable operation identities, retain accepted Receipt evidence and never fix interoperability
+by rewriting signed amounts, addresses, deadlines, salts or signatures. Keep protected business
+work behind terminal success. Explain any source/API compatibility change, including exported
+schema types.
 
-## Before you open a PR
+## Local verification
 
-1. **Search existing issues and discussions.** Your idea may already be tracked.
-2. **For protocol changes**, open an issue using the *RFC* template **first**. Don't bring a finished spec PR without prior discussion — the conversation matters more than the patch.
-3. **For implementation bugs**, file an issue with a minimal repro.
-4. **For docs and examples**, you can usually go straight to a PR.
-
-## Proposing a protocol change (RFC)
-
-Wire-format and semantic changes follow a lightweight RFC process:
-
-1. Open an issue titled `RFC: <name>` describing the problem, proposed change, and alternatives considered.
-2. Discussion happens in the issue thread. Expect questions about:
-   - What does this break for existing implementations?
-   - Could this be solved without a wire-format change (e.g. at the credential layer)?
-   - What's the security and replay-protection impact?
-3. Once there's rough consensus, open a PR against `specs/` that:
-   - Updates the spec text
-   - Adds or updates JSON Schemas under `specs/schemas/`
-   - Adds test vectors under `specs/test-vectors/` proving the new behavior
-   - Bumps the spec version in `CHANGELOG.md`
-4. Two maintainer approvals + sign-off from at least one independent implementer are required before merge.
-
-See [`docs/governance/rfc-process.md`](./docs/governance/rfc-process.md) for the full process.
-
-## Code contribution
-
-### Local setup
+Use maintained Node 22, pnpm 9.0.0, Java 17+ and Maven 3.8+. The crypto tests also use OpenSSL.
 
 ```bash
-# TypeScript
-cd typescript
-pnpm install
-pnpm test
-
-# Go
-cd go
-go test ./...
-
-# Rust
-cd rust
-cargo test
-
-# Contracts (Foundry)
-cd contracts
-forge test
+# Repository root; no credential file, wallet or real payment required.
+node --test scripts/*.test.mjs
+npm exec --yes --package=pnpm@9.0.0 -- bash scripts/ci-typescript.sh
+mvn -B -f java/pom.xml verify
 ```
 
-### Style
+These commands build/typecheck and test the implemented TS/Java SDKs.
+Node 20 is compatibility-only coverage.
 
-- **TypeScript** — ESM-only, strict mode, `prettier` + `eslint` config in `typescript/`.
-- **Go** — `gofmt`, `go vet`, `staticcheck`. Wrap errors with `fmt.Errorf("...: %w", err)`.
-- **Rust** — `cargo fmt`, `cargo clippy -- -D warnings`. No `unwrap()` in library code.
-- **Solidity** — `forge fmt`, NatSpec on every public function.
+## Crypto/wire compatibility
 
-### Cross-implementation compatibility
+Update positive and rejection regressions in both relevant implementations for wire changes.
+Current fixtures live inside the [TS tests](typescript/packages/app-sdk/tests/) and
+[Java crypto tests](java/app-crypto/src/test/). An independent shared JSON corpus,
+generator and full conformance runner are not part of this edition.
 
-Any new wire-format feature **must** include test vectors under `specs/test-vectors/` so independent implementations can prove interop. CI runs every SDK against the shared vectors — if your change requires only Vector X be added, that's the bar.
+Discuss protocol compatibility before changing signed data or Seller policy.
+Do not make one-sided wire changes based on an external draft.
 
-### Commit messages
+## Security and real-money tests
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
+Do not open public issues with credentials, raw signatures or exploit/customer details.
+Follow [SECURITY.md](SECURITY.md). Keep all Seller management routes authenticated and private.
+Offline tests must not load local credential files or submit real transactions.
+Real-money E2E is a separately authorized workflow, not a requirement for every documentation fix.
 
-```
-feat(spec): add metered.ceiling overflow rule
-fix(ts/buyer): handle Permit2 sigDeadline in past
-docs(getting-started): clarify Seller stateless model
-```
+## Conduct and licensing
 
-## Security
-
-Found a vulnerability? **Do not open a public issue.** See [SECURITY.md](./SECURITY.md) for the private disclosure process.
-
-## Code of Conduct
-
-Participation in this project is governed by the [Code of Conduct](./CODE_OF_CONDUCT.md). Be respectful, assume good faith, focus on the technical content.
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the Apache License 2.0. See [LICENSE](./LICENSE).
-
-The Apache 2.0 license includes a patent grant — by contributing, you grant a patent license to your contribution. This is important for a protocol that needs to be safely implementable by anyone.
+Follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are licensed under the
+repository's [Apache-2.0 license](LICENSE); retain applicable third-party notices.

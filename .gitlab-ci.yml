@@ -1,0 +1,33 @@
+stages:
+  - test
+
+typescript:
+  stage: test
+  image: node:22-bookworm
+  script:
+    - node --test scripts/*.test.mjs
+    - npm exec --yes --package=pnpm@9.0.0 -- bash scripts/ci-typescript.sh
+  rules:
+    - changes:
+        - typescript/**/*
+        - scripts/**/*
+        - .gitlab-ci.yml
+        - .github/workflows/ci.yml
+        - specs/**/*
+        - "*.md"
+        - "**/*.md"
+
+java:
+  stage: test
+  image: maven:3.9.9-eclipse-temurin-17
+  cache:
+    key: java-maven
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B -f java/pom.xml verify
+  rules:
+    - changes:
+        - java/**/*
+        - specs/**/*
+        - .gitlab-ci.yml
